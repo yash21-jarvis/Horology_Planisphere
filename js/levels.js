@@ -100,6 +100,40 @@ export const LEVELS = Object.freeze([
     portalNode: Object.freeze({ x: 5, y: 0 }),
     lightOrigin: Object.freeze({ x: 0, y: 2 }),
     lightDirection: 0
+  }),
+  Object.freeze({
+    id: 4,
+    title: "The Broken Mainspring",
+    difficulty: "Very Hard",
+    mood: "A damaged clock tower.",
+    timeLimit: 150,
+    backgroundId: "storm-tower",
+    wheelTargets: Object.freeze([6, 3, 1]),
+    wheelSequence: Object.freeze([2, 0, 1]),
+    initialOrientations: Object.freeze([0, 0, 0]),
+    hints: Object.freeze([
+      "The damaged clock insists on Wheel 3 first.",
+      "Turn both mirrors to 45° to send light south, then east.",
+      "A red spring coil blocks the unturned first mirror's route.",
+      "The beam must cross all three stars before the timer expires."
+    ]),
+    mirrorGrid: Object.freeze({ width: 7, height: 5 }),
+    mirrors: Object.freeze([
+      Object.freeze({ x: 3, y: 2, orientation: 0 }),
+      Object.freeze({ x: 3, y: 4, orientation: 2 })
+    ]),
+    hazards: Object.freeze([
+      Object.freeze({ x: 4, y: 2 }),
+      Object.freeze({ x: 4, y: 3 })
+    ]),
+    starNodes: Object.freeze([
+      Object.freeze({ x: 1, y: 2 }),
+      Object.freeze({ x: 3, y: 3 }),
+      Object.freeze({ x: 4, y: 4 })
+    ]),
+    portalNode: Object.freeze({ x: 5, y: 4 }),
+    lightOrigin: Object.freeze({ x: 0, y: 2 }),
+    lightDirection: 0
   })
 ]);
 
