@@ -7,6 +7,37 @@ const WHEEL_LAYOUT = [
 ];
 const TARGETS = [2, 5, 0];
 
+export class EscapementSequence {
+  constructor(wheels, requiredOrder = wheels.map((_, index) => index)) {
+    if (!Array.isArray(requiredOrder) || requiredOrder.length !== wheels.length ||
+      requiredOrder.some((index) => !Number.isInteger(index) || index < 0 || index >= wheels.length) ||
+      new Set(requiredOrder).size !== wheels.length) {
+      throw new RangeError("The escapement sequence must list every wheel exactly once");
+    }
+    this.wheels = wheels;
+    this.requiredOrder = [...requiredOrder];
+    this.progress = 0;
+    this.locked = wheels.map(() => false);
+  }
+
+  get complete() {
+    return this.progress === this.requiredOrder.length;
+  }
+
+  get requiredWheel() {
+    return this.complete ? null : this.requiredOrder[this.progress];
+  }
+
+  activate(wheelIndex) {
+    if (this.complete) return "complete";
+    if (wheelIndex !== this.requiredWheel) return "wrong-order";
+    if (!this.wheels[wheelIndex].aligned) return "misaligned";
+    this.locked[wheelIndex] = true;
+    this.progress += 1;
+    return this.complete ? "complete" : "advanced";
+  }
+}
+
 export class StarWheel {
   constructor(target, orientation = 0) {
     if (!Number.isInteger(target) || target < 0 || target > 7) {
@@ -38,6 +69,7 @@ export class PuzzleBoard {
     this.layer = game.interfaceLayer;
     this.onMenu = onMenu;
     this.wheels = TARGETS.map((target) => new StarWheel(target));
+    this.sequence = new EscapementSequence(this.wheels);
     this.selected = 0;
     this.completed = false;
     this.handlePointer = this.handlePointer.bind(this);
@@ -68,6 +100,9 @@ export class PuzzleBoard {
       .pb-controls { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:9px; pointer-events:auto; }
       .pb-controls .clockwork-button { min-width:142px; }
       .pb-status { min-width:180px; color:var(--warm-cream); text-align:center; font:600 13px var(--font-display); letter-spacing:.08em; }
+      .pb-step { display:inline-block; min-width:22px; margin:0 3px; padding:3px; color:var(--warm-cream); border:1px solid var(--brass); }
+      .pb-step[aria-current="step"] { color:var(--midnight-blue); border-color:var(--celestial-cyan); background:var(--celestial-cyan); }
+      .pb-step[data-done="true"] { color:var(--antique-gold); border-color:var(--antique-gold); }
       .pb-complete { position:absolute; inset:0; display:grid; place-items:center; padding:24px; background:rgba(16,26,53,.72); pointer-events:auto; }
       .pb-complete-card { max-width:440px; padding:26px 36px; text-align:center; }
       .pb-complete-card h2 { color:var(--antique-gold); font:700 30px var(--font-display); }
@@ -84,7 +119,7 @@ export class PuzzleBoard {
     <div class="pb-hud" aria-label="Puzzle controls">
       <div class="pb-top">
         <div class="pb-label">CHAPTER 01<strong>THE FORGOTTEN CLOCK</strong></div>
-        <div class="pb-label pb-target">ALIGN THE CONSTELLATIONS<strong>2 · 5 · 0</strong></div>
+        <div class="pb-label pb-target">CONSTELLATION SEQUENCE<strong class="pb-sequence"></strong></div>
         <button class="clockwork-button" data-puzzle-action="menu">MAIN MENU</button>
       </div>
       <div class="pb-controls">
@@ -93,6 +128,7 @@ export class PuzzleBoard {
         <span class="pb-status" aria-live="polite"></span>
         <button class="clockwork-button" data-puzzle-action="rotate-right">ROTATE RIGHT</button>
         <button class="clockwork-button" data-puzzle-action="next">NEXT WHEEL</button>
+        <button class="clockwork-button" data-puzzle-action="escapement">OPERATE ESCAPEMENT</button>
       </div>
     </div>`;
     this.updateStatus();
@@ -102,9 +138,24 @@ export class PuzzleBoard {
     const status = this.layer.querySelector(".pb-status");
     if (status) {
       const wheel = this.wheels[this.selected];
-      status.textContent = `WHEEL ${this.selected + 1} · ${wheel.orientation}/7 · ${this.wheels.filter((entry) => entry.aligned).length}/3 ALIGNED`;
+      const required = this.sequence.requiredWheel;
+      status.textContent = this.sequence.complete
+        ? "THE CONSTELLATION SEQUENCE IS COMPLETE"
+        : this.sequence.locked[this.selected]
+          ? `WHEEL ${this.selected + 1} SEALED`
+          : this.selected === required
+            ? `WHEEL ${this.selected + 1} · ${wheel.orientation}/7 · TARGET ${wheel.target}`
+            : `SEQUENCE REQUIRES WHEEL ${required + 1}`;
     }
-    if (this.wheels.every((wheel) => wheel.aligned) && !this.completed) this.complete();
+    const sequence = this.layer.querySelector(".pb-sequence");
+    if (sequence) {
+      sequence.innerHTML = this.sequence.requiredOrder.map((wheelIndex, index) => {
+        const current = index === this.sequence.progress;
+        const done = index < this.sequence.progress;
+        return `<span class="pb-step" ${current ? 'aria-current="step"' : ""} data-done="${done}">${this.wheels[wheelIndex].target}</span>`;
+      }).join("");
+    }
+    if (this.sequence.complete && !this.completed) this.complete();
   }
 
   complete() {
@@ -122,8 +173,26 @@ export class PuzzleBoard {
 
   rotate(steps) {
     if (this.completed) return;
+    if (this.sequence.locked[this.selected]) return;
     this.wheels[this.selected].rotate(steps);
     this.updateStatus();
+  }
+
+  activateEscapement() {
+    if (this.completed) return;
+    const result = this.sequence.activate(this.selected);
+    if (result === "wrong-order") {
+      const status = this.layer.querySelector(".pb-status");
+      if (status) status.textContent = `THE ESCAPEMENT REQUIRES WHEEL ${this.sequence.requiredWheel + 1}`;
+      return;
+    }
+    if (result === "misaligned") {
+      const status = this.layer.querySelector(".pb-status");
+      if (status) status.textContent = `ALIGN WHEEL ${this.selected + 1} BEFORE ACTIVATING`;
+      return;
+    }
+    if (!this.sequence.complete) this.select(this.sequence.requiredWheel);
+    else this.updateStatus();
   }
 
   select(index) {
@@ -140,6 +209,7 @@ export class PuzzleBoard {
     else if (action === "next") this.select(this.selected + 1);
     else if (action === "rotate-left") this.rotate(-1);
     else if (action === "rotate-right") this.rotate(1);
+    else if (action === "escapement") this.activateEscapement();
   }
 
   handlePointer(event) {
@@ -161,6 +231,7 @@ export class PuzzleBoard {
     else if (event.code === "KeyD" || event.code === "ArrowRight") this.rotate(1);
     else if (event.code === "KeyW" || event.code === "ArrowUp") this.select(this.selected - 1);
     else if (event.code === "KeyS" || event.code === "ArrowDown") this.select(this.selected + 1);
+    else if (event.code === "Space") this.activateEscapement();
     else return;
     event.preventDefault();
   }
