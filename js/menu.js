@@ -92,7 +92,7 @@ export class Menu {
   showLevelSelect(progress = { unlocked: 1 }) {
     this.screen = "levels";
     const cards = LEVEL_CARDS.map((level) => {
-      const state = progress[level.id] || {};
+      const state = progress.levels?.[level.id] || progress[level.id] || {};
       const unlocked = level.id <= progress.unlocked;
       const stars = state.stars || 0;
       return `<button class="clockwork-button hp-level" data-level="${level.id}" ${unlocked ? "" : "disabled"}>

@@ -3,6 +3,7 @@ import { ClockworkBackground } from "./background.js";
 import { Menu } from "./menu.js";
 import { PuzzleBoard } from "./puzzle.js";
 import { getLevel } from "./levels.js";
+import { formatDuration } from "./results.js";
 
 const game = new Game(
   document.querySelector("#game-canvas"),
@@ -11,11 +12,24 @@ const game = new Game(
 const background = new ClockworkBackground(game.width, game.height);
 let soundEnabled = true;
 let currentLevel = 1;
-const progress = { unlocked: 1 };
+const progress = { unlocked: 1, completed: 0, levels: {} };
+
 const menu = new Menu(game, {
-  getStats: () => ({ completed: 0, bestTime: "—", progress: 0, sound: soundEnabled }),
+  getStats: () => {
+    const records = Object.values(progress.levels);
+    const best = records.reduce((value, record) =>
+      record.completed && record.bestTimeSeconds < value ? record.bestTimeSeconds : value,
+    Number.POSITIVE_INFINITY);
+    return {
+      completed: progress.completed,
+      bestTime: Number.isFinite(best) ? formatDuration(best) : "—",
+      progress: Math.round(progress.completed / 5 * 100),
+      sound: soundEnabled
+    };
+  },
   onAction(action, value) {
     if (action === "start") {
+      currentLevel = progress.unlocked;
       game.changeState("levelIntro", currentLevel);
     } else if (action === "select-level") {
       currentLevel = value;
@@ -75,7 +89,23 @@ game.addState("playing", {
     this.board = new PuzzleBoard(game, {
       level: getLevel(levelId),
       onMenu: () => game.changeState("menu"),
-      onRestart: () => game.changeState("playing", levelId)
+      onRestart: () => game.changeState("playing", levelId),
+      onNext: () => {
+        currentLevel = Math.min(5, levelId + 1);
+        game.changeState("levelIntro", currentLevel);
+      },
+      onComplete: (result) => {
+        const previous = progress.levels[result.levelId];
+        const previousBest = previous?.bestTimeSeconds ?? Number.POSITIVE_INFINITY;
+        progress.levels[result.levelId] = {
+          completed: true,
+          stars: Math.max(previous?.stars ?? 0, result.stars),
+          bestTimeSeconds: Math.min(previousBest, result.elapsed),
+          bestTime: formatDuration(Math.min(previousBest, result.elapsed))
+        };
+        if (!previous?.completed) progress.completed += 1;
+        progress.unlocked = Math.max(progress.unlocked, Math.min(5, result.levelId + 1));
+      }
     });
     this.levelId = levelId;
   },

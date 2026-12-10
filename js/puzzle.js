@@ -3,6 +3,7 @@ import { pathVisits, traceLight } from "./optics.js";
 import { getLevel } from "./levels.js";
 import { CountdownTimer } from "./timer.js";
 import { HintSequence } from "./hints.js";
+import { starsForTimeRemaining } from "./results.js";
 
 const WHEEL_LAYOUT = [
   { x: 265, y: 334, radius: 83 },
@@ -67,12 +68,20 @@ export class StarWheel {
 }
 
 export class PuzzleBoard {
-  constructor(game, { onMenu = () => {}, onRestart = () => {}, level = getLevel(1) } = {}) {
+  constructor(game, {
+    onMenu = () => {},
+    onRestart = () => {},
+    onNext = () => {},
+    onComplete = () => {},
+    level = getLevel(1)
+  } = {}) {
     this.game = game;
     this.canvas = game.canvas;
     this.layer = game.interfaceLayer;
     this.onMenu = onMenu;
     this.onRestart = onRestart;
+    this.onNext = onNext;
+    this.onComplete = onComplete;
     this.level = level;
     this.timer = new CountdownTimer(level.timeLimit);
     this.hints = new HintSequence(level.hints);
@@ -244,13 +253,24 @@ export class PuzzleBoard {
 
   complete() {
     this.completed = true;
+    const elapsed = this.timer.duration - this.timer.remaining;
+    const stars = starsForTimeRemaining(this.timer.remaining, this.timer.duration);
+    this.onComplete({ levelId: this.level.id, elapsed, stars });
+    const isFinal = this.level.id === 5;
     const modal = document.createElement("section");
     modal.className = "pb-complete screen-arrive";
     modal.innerHTML = `<div class="pb-complete-card parchment-panel">
       <div class="hp-kicker">The observatory answers</div>
-      <h2>THE PORTAL AWAKENS</h2>
-      <p>Celestial light reaches the star node. The first chamber is restored.</p>
-      <button class="clockwork-button" data-puzzle-action="menu">RETURN TO MENU</button>
+      <h2>${isFinal ? "THE ETERNAL GATEWAY IS RESTORED" : "CHAPTER RESTORED"}</h2>
+      <p>Celestial light reaches every star node. Your performance: ${"★".repeat(stars)}${"☆".repeat(3 - stars)}</p>
+      <p>TIME ${this.timer.displayTime} · BEST POSSIBLE ${stars} STARS</p>
+      <div class="hp-buttons">
+        ${isFinal
+          ? '<button class="clockwork-button" data-puzzle-action="restart">PLAY AGAIN</button>'
+          : '<button class="clockwork-button" data-puzzle-action="next">NEXT CHAPTER</button>'}
+        <button class="clockwork-button" data-puzzle-action="restart">REPLAY CHAPTER</button>
+        <button class="clockwork-button" data-puzzle-action="menu">RETURN TO MENU</button>
+      </div>
     </div>`;
     this.layer.querySelector(".pb-hud").append(modal);
   }
@@ -331,6 +351,7 @@ export class PuzzleBoard {
     const action = button.dataset.puzzleAction;
     if (action === "menu") this.onMenu();
     else if (action === "restart") this.onRestart();
+    else if (action === "next") this.onNext();
     else if (action === "previous") this.selectRelative(-1);
     else if (action === "next") this.selectRelative(1);
     else if (action === "rotate-left") this.rotate(-1);

@@ -72,3 +72,16 @@ test("selecting a level and entering its intro invoke the supplied actions", () 
   layer.querySelector('[data-action="begin"]').listeners.get("click")();
   assert.equal(began, true);
 });
+
+test("level cards show unlocked state, saved time, and earned stars", () => {
+  const layer = new FakeLayer();
+  const menu = new Menu({ interfaceLayer: layer });
+  menu.showLevelSelect({
+    unlocked: 2,
+    levels: { 2: { stars: 2, bestTime: "01:25" } }
+  });
+  assert.match(layer.innerHTML, /data-level="2"[^>]*>/);
+  assert.doesNotMatch(layer.innerHTML, /data-level="2"[^>]*disabled/);
+  assert.match(layer.innerHTML, /BEST 01:25 · ★★☆/);
+  assert.match(layer.innerHTML, /data-level="3"[^>]*disabled/);
+});
