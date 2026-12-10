@@ -1,4 +1,5 @@
 import { THEME } from "./theme.js";
+import { traceLight } from "./optics.js";
 
 const WHEEL_LAYOUT = [
   { x: 265, y: 334, radius: 83 },
@@ -6,6 +7,8 @@ const WHEEL_LAYOUT = [
   { x: 695, y: 334, radius: 83 }
 ];
 const TARGETS = [2, 5, 0];
+const MIRROR_GRID = Object.freeze({ width: 7, height: 5, x: 270, y: 198, cell: 60 });
+const PORTAL_NODE = Object.freeze({ x: 5, y: 4 });
 
 export class EscapementSequence {
   constructor(wheels, requiredOrder = wheels.map((_, index) => index)) {
@@ -71,6 +74,12 @@ export class PuzzleBoard {
     this.wheels = TARGETS.map((target) => new StarWheel(target));
     this.sequence = new EscapementSequence(this.wheels);
     this.selected = 0;
+    this.selectedMirror = 0;
+    this.stage = "wheels";
+    this.mirrors = [];
+    this.lightPath = [];
+    this.lightResult = null;
+    this.mirrorStatus = "";
     this.completed = false;
     this.handlePointer = this.handlePointer.bind(this);
     this.handleClick = this.handleClick.bind(this);
@@ -119,19 +128,25 @@ export class PuzzleBoard {
     <div class="pb-hud" aria-label="Puzzle controls">
       <div class="pb-top">
         <div class="pb-label">CHAPTER 01<strong>THE FORGOTTEN CLOCK</strong></div>
-        <div class="pb-label pb-target">CONSTELLATION SEQUENCE<strong class="pb-sequence"></strong></div>
+        ${this.stage === "wheels"
+          ? '<div class="pb-label pb-target">CONSTELLATION SEQUENCE<strong class="pb-sequence"></strong></div>'
+          : '<div class="pb-label pb-target">PORTAL RECEIVER<strong>STAR NODE · 06</strong></div>'}
         <button class="clockwork-button" data-puzzle-action="menu">MAIN MENU</button>
       </div>
       <div class="pb-controls">
-        <button class="clockwork-button" data-puzzle-action="previous">PREVIOUS WHEEL</button>
+        ${this.stage === "wheels"
+          ? '<button class="clockwork-button" data-puzzle-action="previous">PREVIOUS WHEEL</button>'
+          : '<button class="clockwork-button" data-puzzle-action="previous">PREVIOUS MIRROR</button>'}
         <button class="clockwork-button" data-puzzle-action="rotate-left">ROTATE LEFT</button>
         <span class="pb-status" aria-live="polite"></span>
         <button class="clockwork-button" data-puzzle-action="rotate-right">ROTATE RIGHT</button>
-        <button class="clockwork-button" data-puzzle-action="next">NEXT WHEEL</button>
-        <button class="clockwork-button" data-puzzle-action="escapement">OPERATE ESCAPEMENT</button>
+        ${this.stage === "wheels"
+          ? '<button class="clockwork-button" data-puzzle-action="next">NEXT WHEEL</button><button class="clockwork-button" data-puzzle-action="escapement">OPERATE ESCAPEMENT</button>'
+          : '<button class="clockwork-button" data-puzzle-action="next">NEXT MIRROR</button><button class="clockwork-button" data-puzzle-action="menu">RETURN TO MENU</button>'}
       </div>
     </div>`;
-    this.updateStatus();
+    if (this.stage === "wheels") this.updateStatus();
+    else this.updateMirrorStatus();
   }
 
   updateStatus() {
@@ -155,7 +170,46 @@ export class PuzzleBoard {
         return `<span class="pb-step" ${current ? 'aria-current="step"' : ""} data-done="${done}">${this.wheels[wheelIndex].target}</span>`;
       }).join("");
     }
-    if (this.sequence.complete && !this.completed) this.complete();
+    if (this.sequence.complete && this.stage === "wheels" && !this.completed) this.startMirrorStage();
+  }
+
+  startMirrorStage() {
+    this.stage = "mirrors";
+    this.mirrors = [
+      { x: 2, y: 2, orientation: 1 },
+      { x: 2, y: 4, orientation: 0 }
+    ];
+    this.renderHud();
+    this.updateMirrorPath();
+  }
+
+  updateMirrorStatus() {
+    const status = this.layer.querySelector(".pb-status");
+    if (status) {
+      const mirror = this.mirrors[this.selectedMirror];
+      status.textContent = this.completed
+        ? "THE PORTAL RECEIVES THE CELESTIAL LIGHT"
+        : `MIRROR ${this.selectedMirror + 1} · ${mirror.orientation * 45}° · ${this.mirrorStatus}`;
+    }
+  }
+
+  updateMirrorPath() {
+    this.lightResult = traceLight({
+      origin: { x: 0, y: 2 },
+      direction: 0,
+      mirrors: this.mirrors,
+      width: MIRROR_GRID.width,
+      height: MIRROR_GRID.height
+    });
+    this.lightPath = this.lightResult.path;
+    const reached = this.lightPath.some((cell) => cell.x === PORTAL_NODE.x && cell.y === PORTAL_NODE.y);
+    this.mirrorStatus = reached
+      ? "NODE ALIGNED"
+      : this.lightResult.reason === "loop"
+        ? "LIGHT TRAPPED IN A LOOP"
+        : "ROUTE THE LIGHT TO STAR NODE 06";
+    this.updateMirrorStatus();
+    if (reached && !this.completed) this.complete();
   }
 
   complete() {
@@ -163,9 +217,9 @@ export class PuzzleBoard {
     const modal = document.createElement("section");
     modal.className = "pb-complete screen-arrive";
     modal.innerHTML = `<div class="pb-complete-card parchment-panel">
-      <div class="hp-kicker">The mechanism answers</div>
-      <h2>CONSTELLATIONS ALIGNED</h2>
-      <p>The first celestial wheel turns once more. Your journey has begun.</p>
+      <div class="hp-kicker">The observatory answers</div>
+      <h2>THE PORTAL AWAKENS</h2>
+      <p>Celestial light reaches the star node. The first chamber is restored.</p>
       <button class="clockwork-button" data-puzzle-action="menu">RETURN TO MENU</button>
     </div>`;
     this.layer.querySelector(".pb-hud").append(modal);
@@ -173,6 +227,12 @@ export class PuzzleBoard {
 
   rotate(steps) {
     if (this.completed) return;
+    if (this.stage === "mirrors") {
+      const mirror = this.mirrors[this.selectedMirror];
+      mirror.orientation = ((mirror.orientation + steps) % 8 + 8) % 8;
+      this.updateMirrorPath();
+      return;
+    }
     if (this.sequence.locked[this.selected]) return;
     this.wheels[this.selected].rotate(steps);
     this.updateStatus();
@@ -196,8 +256,18 @@ export class PuzzleBoard {
   }
 
   select(index) {
+    if (this.stage === "mirrors") {
+      this.selectedMirror = ((index % this.mirrors.length) + this.mirrors.length) % this.mirrors.length;
+      this.updateMirrorStatus();
+      return;
+    }
     this.selected = ((index % this.wheels.length) + this.wheels.length) % this.wheels.length;
     this.updateStatus();
+  }
+
+  selectRelative(steps) {
+    const current = this.stage === "mirrors" ? this.selectedMirror : this.selected;
+    this.select(current + steps);
   }
 
   handleClick(event) {
@@ -205,8 +275,8 @@ export class PuzzleBoard {
     if (!button) return;
     const action = button.dataset.puzzleAction;
     if (action === "menu") this.onMenu();
-    else if (action === "previous") this.select(this.selected - 1);
-    else if (action === "next") this.select(this.selected + 1);
+    else if (action === "previous") this.selectRelative(-1);
+    else if (action === "next") this.selectRelative(1);
     else if (action === "rotate-left") this.rotate(-1);
     else if (action === "rotate-right") this.rotate(1);
     else if (action === "escapement") this.activateEscapement();
@@ -216,6 +286,13 @@ export class PuzzleBoard {
     const rect = this.canvas.getBoundingClientRect();
     const x = (event.clientX - rect.left - this.game.offsetX) / this.game.scale;
     const y = (event.clientY - rect.top - this.game.offsetY) / this.game.scale;
+    if (this.stage === "mirrors") {
+      const column = Math.floor((x - MIRROR_GRID.x) / MIRROR_GRID.cell);
+      const row = Math.floor((y - MIRROR_GRID.y) / MIRROR_GRID.cell);
+      const index = this.mirrors.findIndex((mirror) => mirror.x === column && mirror.y === row);
+      if (index >= 0) this.select(index);
+      return;
+    }
     const index = WHEEL_LAYOUT.findIndex((wheel) =>
       Math.hypot(x - wheel.x, y - wheel.y) <= wheel.radius + 22
     );
@@ -229,14 +306,19 @@ export class PuzzleBoard {
     }
     if (event.code === "KeyA" || event.code === "ArrowLeft") this.rotate(-1);
     else if (event.code === "KeyD" || event.code === "ArrowRight") this.rotate(1);
-    else if (event.code === "KeyW" || event.code === "ArrowUp") this.select(this.selected - 1);
-    else if (event.code === "KeyS" || event.code === "ArrowDown") this.select(this.selected + 1);
+    else if (event.code === "KeyW" || event.code === "ArrowUp") this.selectRelative(-1);
+    else if (event.code === "KeyS" || event.code === "ArrowDown") this.selectRelative(1);
     else if (event.code === "Space") this.activateEscapement();
+    else if (event.code === "KeyE" && this.stage === "mirrors") this.rotate(1);
     else return;
     event.preventDefault();
   }
 
   render(context) {
+    if (this.stage === "mirrors") {
+      this.drawMirrorBoard(context);
+      return;
+    }
     for (let index = 0; index < WHEEL_LAYOUT.length; index += 1) {
       this.drawWheel(context, WHEEL_LAYOUT[index], this.wheels[index], index === this.selected, index);
     }
@@ -247,6 +329,101 @@ export class PuzzleBoard {
     context.fillStyle = THEME.antiqueGold;
     context.font = "500 15px Cormorant Garamond, Georgia, serif";
     context.fillText("Select a wheel, then rotate it one eighth-turn at a time.", this.game.width / 2, 232);
+  }
+
+  drawMirrorBoard(context) {
+    const { width, height, x, y, cell } = MIRROR_GRID;
+    const center = (point) => ({
+      x: x + (point.x + 0.5) * cell,
+      y: y + (point.y + 0.5) * cell
+    });
+    context.textAlign = "center";
+    context.fillStyle = THEME.warmCream;
+    context.font = "600 19px Cinzel, Georgia, serif";
+    context.fillText("GUIDE THE CELESTIAL BEAM TO THE PORTAL", this.game.width / 2, 154);
+    context.fillStyle = THEME.antiqueGold;
+    context.font = "500 15px Cormorant Garamond, Georgia, serif";
+    context.fillText("Select a mirror and rotate it 45° with E, A/D, or the controls.", this.game.width / 2, 177);
+
+    context.save();
+    context.strokeStyle = THEME.brass;
+    context.globalAlpha = 0.44;
+    context.lineWidth = 1;
+    for (let column = 0; column <= width; column += 1) {
+      const gridX = x + column * cell;
+      context.beginPath();
+      context.moveTo(gridX, y);
+      context.lineTo(gridX, y + height * cell);
+      context.stroke();
+    }
+    for (let row = 0; row <= height; row += 1) {
+      const gridY = y + row * cell;
+      context.beginPath();
+      context.moveTo(x, gridY);
+      context.lineTo(x + width * cell, gridY);
+      context.stroke();
+    }
+    context.restore();
+
+    if (this.lightPath.length > 1) {
+      context.save();
+      context.beginPath();
+      const first = center(this.lightPath[0]);
+      context.moveTo(first.x, first.y);
+      for (const point of this.lightPath.slice(1)) {
+        const next = center(point);
+        context.lineTo(next.x, next.y);
+      }
+      context.strokeStyle = THEME.celestialCyan;
+      context.lineWidth = 4;
+      context.shadowColor = THEME.celestialCyan;
+      context.shadowBlur = 16;
+      context.stroke();
+      context.restore();
+    }
+
+    const emitter = center({ x: 0, y: 2 });
+    const receiver = center(PORTAL_NODE);
+    this.drawOpticNode(context, emitter, THEME.antiqueGold);
+    this.drawOpticNode(context, receiver, this.completed ? THEME.celestialCyan : THEME.mysticViolet);
+    for (let index = 0; index < this.mirrors.length; index += 1) {
+      this.drawMirror(context, center(this.mirrors[index]), this.mirrors[index], index === this.selectedMirror);
+    }
+    context.fillStyle = THEME.warmCream;
+    context.font = "600 13px Cinzel, Georgia, serif";
+    context.fillText("LIGHT SOURCE", emitter.x, emitter.y - 27);
+    context.fillText("STAR NODE 06", receiver.x, receiver.y + 30);
+  }
+
+  drawOpticNode(context, point, color) {
+    context.save();
+    context.beginPath();
+    context.arc(point.x, point.y, 13, 0, Math.PI * 2);
+    context.fillStyle = THEME.royalNavy;
+    context.fill();
+    context.strokeStyle = color;
+    context.lineWidth = 3;
+    context.shadowColor = color;
+    context.shadowBlur = 16;
+    context.stroke();
+    context.restore();
+  }
+
+  drawMirror(context, point, mirror, selected) {
+    const angle = mirror.orientation * Math.PI / 4;
+    context.save();
+    context.translate(point.x, point.y);
+    context.rotate(angle);
+    context.strokeStyle = selected ? THEME.celestialCyan : THEME.antiqueGold;
+    context.lineWidth = selected ? 7 : 5;
+    context.lineCap = "round";
+    context.shadowColor = context.strokeStyle;
+    context.shadowBlur = selected ? 18 : 8;
+    context.beginPath();
+    context.moveTo(-20, 0);
+    context.lineTo(20, 0);
+    context.stroke();
+    context.restore();
   }
 
   drawWheel(context, layout, wheel, selected, index) {

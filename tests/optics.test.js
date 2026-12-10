@@ -44,3 +44,20 @@ test("light tracing detects mirror loops and rejects invalid geometry", () => {
     height: 3
   }), RangeError);
 });
+
+test("the first chamber has a valid two-mirror route to its portal node", () => {
+  const trace = (secondMirrorOrientation) => traceLight({
+    origin: { x: 0, y: 2 },
+    direction: 0,
+    mirrors: [
+      { x: 2, y: 2, orientation: 1 },
+      { x: 2, y: 4, orientation: secondMirrorOrientation }
+    ],
+    width: 7,
+    height: 5
+  });
+  const blocked = trace(0);
+  const solved = trace(1);
+  assert.equal(blocked.path.some((cell) => cell.x === 5 && cell.y === 4), false);
+  assert.equal(solved.path.some((cell) => cell.x === 5 && cell.y === 4), true);
+});
