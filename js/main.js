@@ -1,6 +1,7 @@
 import { Game } from "./game.js";
 import { ClockworkBackground } from "./background.js";
 import { Menu } from "./menu.js";
+import { PuzzleBoard } from "./puzzle.js";
 
 const game = new Game(
   document.querySelector("#game-canvas"),
@@ -70,13 +71,18 @@ game.addState("levelIntro", {
 
 game.addState("playing", {
   enter(levelId) {
-    menu.showPlaying(levelId, () => game.changeState("menu"));
+    this.board = new PuzzleBoard(game, { onMenu: () => game.changeState("menu") });
+    this.levelId = levelId;
+  },
+  exit() {
+    this.board.destroy();
   },
   update(delta) {
     background.update(delta);
   },
   render(context) {
     background.render(context);
+    this.board.render(context);
   }
 });
 

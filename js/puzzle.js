@@ -1,0 +1,235 @@
+import { THEME } from "./theme.js";
+
+const WHEEL_LAYOUT = [
+  { x: 265, y: 334, radius: 83 },
+  { x: 480, y: 334, radius: 83 },
+  { x: 695, y: 334, radius: 83 }
+];
+const TARGETS = [2, 5, 0];
+
+export class StarWheel {
+  constructor(target, orientation = 0) {
+    if (!Number.isInteger(target) || target < 0 || target > 7) {
+      throw new RangeError("A star wheel target must be an integer from 0 to 7");
+    }
+    this.target = target;
+    this.orientation = this.normalize(orientation);
+  }
+
+  normalize(value) {
+    return ((value % 8) + 8) % 8;
+  }
+
+  rotate(steps) {
+    if (!Number.isInteger(steps)) throw new TypeError("Rotation steps must be an integer");
+    this.orientation = this.normalize(this.orientation + steps);
+    return this.orientation;
+  }
+
+  get aligned() {
+    return this.orientation === this.target;
+  }
+}
+
+export class PuzzleBoard {
+  constructor(game, { onMenu = () => {} } = {}) {
+    this.game = game;
+    this.canvas = game.canvas;
+    this.layer = game.interfaceLayer;
+    this.onMenu = onMenu;
+    this.wheels = TARGETS.map((target) => new StarWheel(target));
+    this.selected = 0;
+    this.completed = false;
+    this.handlePointer = this.handlePointer.bind(this);
+    this.handleClick = this.handleClick.bind(this);
+    this.handleKeyDown = this.handleKeyDown.bind(this);
+    this.canvas.addEventListener("pointerdown", this.handlePointer);
+    this.layer.addEventListener("click", this.handleClick);
+    window.addEventListener("keydown", this.handleKeyDown);
+    this.renderHud();
+  }
+
+  destroy() {
+    this.canvas.removeEventListener("pointerdown", this.handlePointer);
+    this.layer.removeEventListener("click", this.handleClick);
+    window.removeEventListener("keydown", this.handleKeyDown);
+    this.layer.replaceChildren();
+    this.layer.style.pointerEvents = "none";
+  }
+
+  renderHud() {
+    this.layer.style.pointerEvents = "auto";
+    this.layer.innerHTML = `<style>
+      .pb-hud { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:space-between; padding:max(20px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left)); pointer-events:none; }
+      .pb-top { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; }
+      .pb-label { padding:11px 16px; color:var(--warm-cream); border:1px solid var(--antique-gold); background:rgba(16,26,53,.86); font:600 13px var(--font-display); letter-spacing:.12em; }
+      .pb-label strong { display:block; margin-top:4px; color:var(--antique-gold); font-size:17px; }
+      .pb-target { text-align:center; }
+      .pb-controls { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:9px; pointer-events:auto; }
+      .pb-controls .clockwork-button { min-width:142px; }
+      .pb-status { min-width:180px; color:var(--warm-cream); text-align:center; font:600 13px var(--font-display); letter-spacing:.08em; }
+      .pb-complete { position:absolute; inset:0; display:grid; place-items:center; padding:24px; background:rgba(16,26,53,.72); pointer-events:auto; }
+      .pb-complete-card { max-width:440px; padding:26px 36px; text-align:center; }
+      .pb-complete-card h2 { color:var(--antique-gold); font:700 30px var(--font-display); }
+      .pb-complete-card p { color:var(--warm-cream); font-size:18px; }
+      @media(max-width:600px) {
+        .pb-hud { padding:12px; }
+        .pb-label { padding:8px 10px; font-size:10px; }
+        .pb-label strong { font-size:13px; }
+        .pb-controls { gap:6px; }
+        .pb-controls .clockwork-button { min-width:calc(50% - 6px); padding:10px 12px; font-size:11px; }
+        .pb-status { min-width:100%; order:-1; }
+      }
+    </style>
+    <div class="pb-hud" aria-label="Puzzle controls">
+      <div class="pb-top">
+        <div class="pb-label">CHAPTER 01<strong>THE FORGOTTEN CLOCK</strong></div>
+        <div class="pb-label pb-target">ALIGN THE CONSTELLATIONS<strong>2 · 5 · 0</strong></div>
+        <button class="clockwork-button" data-puzzle-action="menu">MAIN MENU</button>
+      </div>
+      <div class="pb-controls">
+        <button class="clockwork-button" data-puzzle-action="previous">PREVIOUS WHEEL</button>
+        <button class="clockwork-button" data-puzzle-action="rotate-left">ROTATE LEFT</button>
+        <span class="pb-status" aria-live="polite"></span>
+        <button class="clockwork-button" data-puzzle-action="rotate-right">ROTATE RIGHT</button>
+        <button class="clockwork-button" data-puzzle-action="next">NEXT WHEEL</button>
+      </div>
+    </div>`;
+    this.updateStatus();
+  }
+
+  updateStatus() {
+    const status = this.layer.querySelector(".pb-status");
+    if (status) {
+      const wheel = this.wheels[this.selected];
+      status.textContent = `WHEEL ${this.selected + 1} · ${wheel.orientation}/7 · ${this.wheels.filter((entry) => entry.aligned).length}/3 ALIGNED`;
+    }
+    if (this.wheels.every((wheel) => wheel.aligned) && !this.completed) this.complete();
+  }
+
+  complete() {
+    this.completed = true;
+    const modal = document.createElement("section");
+    modal.className = "pb-complete screen-arrive";
+    modal.innerHTML = `<div class="pb-complete-card parchment-panel">
+      <div class="hp-kicker">The mechanism answers</div>
+      <h2>CONSTELLATIONS ALIGNED</h2>
+      <p>The first celestial wheel turns once more. Your journey has begun.</p>
+      <button class="clockwork-button" data-puzzle-action="menu">RETURN TO MENU</button>
+    </div>`;
+    this.layer.querySelector(".pb-hud").append(modal);
+  }
+
+  rotate(steps) {
+    if (this.completed) return;
+    this.wheels[this.selected].rotate(steps);
+    this.updateStatus();
+  }
+
+  select(index) {
+    this.selected = ((index % this.wheels.length) + this.wheels.length) % this.wheels.length;
+    this.updateStatus();
+  }
+
+  handleClick(event) {
+    const button = event.target.closest("[data-puzzle-action]");
+    if (!button) return;
+    const action = button.dataset.puzzleAction;
+    if (action === "menu") this.onMenu();
+    else if (action === "previous") this.select(this.selected - 1);
+    else if (action === "next") this.select(this.selected + 1);
+    else if (action === "rotate-left") this.rotate(-1);
+    else if (action === "rotate-right") this.rotate(1);
+  }
+
+  handlePointer(event) {
+    const rect = this.canvas.getBoundingClientRect();
+    const x = (event.clientX - rect.left - this.game.offsetX) / this.game.scale;
+    const y = (event.clientY - rect.top - this.game.offsetY) / this.game.scale;
+    const index = WHEEL_LAYOUT.findIndex((wheel) =>
+      Math.hypot(x - wheel.x, y - wheel.y) <= wheel.radius + 22
+    );
+    if (index >= 0) this.select(index);
+  }
+
+  handleKeyDown(event) {
+    if (event.code === "Escape") {
+      this.onMenu();
+      return;
+    }
+    if (event.code === "KeyA" || event.code === "ArrowLeft") this.rotate(-1);
+    else if (event.code === "KeyD" || event.code === "ArrowRight") this.rotate(1);
+    else if (event.code === "KeyW" || event.code === "ArrowUp") this.select(this.selected - 1);
+    else if (event.code === "KeyS" || event.code === "ArrowDown") this.select(this.selected + 1);
+    else return;
+    event.preventDefault();
+  }
+
+  render(context) {
+    for (let index = 0; index < WHEEL_LAYOUT.length; index += 1) {
+      this.drawWheel(context, WHEEL_LAYOUT[index], this.wheels[index], index === this.selected, index);
+    }
+    context.textAlign = "center";
+    context.fillStyle = THEME.warmCream;
+    context.font = "600 20px Cinzel, Georgia, serif";
+    context.fillText("TURN EACH STAR WHEEL TO ITS CELESTIAL MARK", this.game.width / 2, 205);
+    context.fillStyle = THEME.antiqueGold;
+    context.font = "500 15px Cormorant Garamond, Georgia, serif";
+    context.fillText("Select a wheel, then rotate it one eighth-turn at a time.", this.game.width / 2, 232);
+  }
+
+  drawWheel(context, layout, wheel, selected, index) {
+    const { x, y, radius } = layout;
+    context.save();
+    context.translate(x, y);
+    context.strokeStyle = selected ? THEME.celestialCyan : THEME.brass;
+    context.lineWidth = selected ? 4 : 3;
+    context.shadowColor = selected ? THEME.celestialCyan : THEME.antiqueGold;
+    context.shadowBlur = selected ? 18 : 8;
+    context.beginPath();
+    context.arc(0, 0, radius, 0, Math.PI * 2);
+    context.stroke();
+    context.shadowBlur = 0;
+    context.strokeStyle = THEME.antiqueGold;
+    context.lineWidth = 2;
+    context.beginPath();
+    context.arc(0, 0, radius * 0.73, 0, Math.PI * 2);
+    context.stroke();
+    for (let point = 0; point < 8; point += 1) {
+      const angle = (point / 8) * Math.PI * 2 - Math.PI / 2;
+      const outer = radius - 5;
+      const inner = radius - (point === wheel.target ? 21 : 14);
+      context.strokeStyle = point === wheel.target ? THEME.celestialCyan : THEME.brass;
+      context.lineWidth = point === wheel.target ? 4 : 2;
+      context.beginPath();
+      context.moveTo(Math.cos(angle) * inner, Math.sin(angle) * inner);
+      context.lineTo(Math.cos(angle) * outer, Math.sin(angle) * outer);
+      context.stroke();
+      context.fillStyle = point === wheel.target ? THEME.celestialCyan : THEME.warmCream;
+      context.beginPath();
+      context.arc(Math.cos(angle) * (radius - 31), Math.sin(angle) * (radius - 31), point === wheel.target ? 4 : 2, 0, Math.PI * 2);
+      context.fill();
+    }
+    const angle = (wheel.orientation / 8) * Math.PI * 2 - Math.PI / 2;
+    context.rotate(angle);
+    context.strokeStyle = THEME.antiqueGold;
+    context.lineWidth = 4;
+    context.beginPath();
+    context.moveTo(0, 0);
+    context.lineTo(0, -radius * 0.62);
+    context.stroke();
+    context.fillStyle = wheel.aligned ? THEME.celestialCyan : THEME.antiqueGold;
+    context.shadowColor = context.fillStyle;
+    context.shadowBlur = 15;
+    context.beginPath();
+    context.arc(0, -radius * 0.62, 8, 0, Math.PI * 2);
+    context.fill();
+    context.shadowBlur = 0;
+    context.rotate(-angle);
+    context.fillStyle = THEME.warmCream;
+    context.font = "600 15px Cinzel, Georgia, serif";
+    context.textAlign = "center";
+    context.fillText(`WHEEL ${index + 1}`, 0, radius + 28);
+    context.restore();
+  }
+}

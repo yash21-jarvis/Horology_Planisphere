@@ -189,22 +189,6 @@ export class Menu {
     this.layer.querySelector('[data-action="back"]').addEventListener("click", onBack);
   }
 
-  showPlaying(levelId, onReturn) {
-    this.screen = "playing";
-    const level = LEVEL_CARDS.find((entry) => entry.id === levelId);
-    this.layer.style.pointerEvents = "auto";
-    this.layer.innerHTML = `<style>${MENU_CSS}</style>
-      <section class="hp-screen screen-arrive">
-        <div class="hp-card parchment-panel">
-          <div class="hp-kicker">Chapter ${level.id} · restoration in progress</div>
-          <h2 class="hp-title">${level.title}</h2>
-          <p class="hp-copy">${level.mood} The celestial mechanism is ready to be restored.</p>
-          <button class="clockwork-button" data-playing-return>RETURN TO MENU</button>
-        </div>
-      </section>`;
-    this.layer.querySelector("[data-playing-return]").addEventListener("click", onReturn);
-  }
-
   showPanel(action) {
     if (action === "howto") return this.showHowToPlay();
     if (action === "settings") return this.showSettings();
