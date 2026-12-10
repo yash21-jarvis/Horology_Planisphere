@@ -59,6 +59,7 @@ const menu = new Menu(game, {
 
 game.addState("menu", {
   enter() {
+    background.setBackground("clockwork");
     menu.enter();
   },
   exit() {
@@ -74,6 +75,7 @@ game.addState("menu", {
 
 game.addState("levelIntro", {
   enter(levelId) {
+    background.setBackground(getLevel(levelId).backgroundId);
     menu.showIntro(levelId, () => game.changeState("playing", levelId), () => game.changeState("menu"));
   },
   update(delta) {
@@ -86,6 +88,7 @@ game.addState("levelIntro", {
 
 game.addState("playing", {
   enter(levelId) {
+    background.setBackground(getLevel(levelId).backgroundId);
     this.board = new PuzzleBoard(game, {
       level: getLevel(levelId),
       onMenu: () => game.changeState("menu"),

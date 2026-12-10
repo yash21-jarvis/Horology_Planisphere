@@ -1,6 +1,13 @@
 import { THEME } from "./theme.js";
 
 const PARTICLE_COUNTS = Object.freeze({ low: 30, medium: 72, high: 140 });
+const ATMOSPHERES = Object.freeze({
+  clockwork: [THEME.royalNavy, THEME.portalPurple],
+  observatory: [THEME.royalNavy, THEME.celestialCyan],
+  labyrinth: [THEME.portalPurple, THEME.midnightBlue],
+  "storm-tower": [THEME.midnightBlue, THEME.dangerRed],
+  "astral-gateway": [THEME.portalPurple, THEME.antiqueGold]
+});
 
 export class ParticleField {
   constructor(width, height, quality = "medium") {
@@ -116,7 +123,15 @@ export class ClockworkBackground {
     this.width = width;
     this.height = height;
     this.time = 0;
+    this.backgroundId = "clockwork";
     this.particles = new ParticleField(width, height, quality);
+  }
+
+  setBackground(backgroundId) {
+    if (!Object.hasOwn(ATMOSPHERES, backgroundId)) {
+      throw new RangeError(`Unknown background: ${backgroundId}`);
+    }
+    this.backgroundId = backgroundId;
   }
 
   setQuality(quality) {
@@ -136,10 +151,11 @@ export class ClockworkBackground {
 
   render(ctx) {
     const { width, height } = this;
+    const [middleColor, edgeColor] = ATMOSPHERES[this.backgroundId];
     const atmosphere = ctx.createLinearGradient(0, 0, width * 0.7, height);
     atmosphere.addColorStop(0, THEME.midnightBlue);
-    atmosphere.addColorStop(0.52, THEME.royalNavy);
-    atmosphere.addColorStop(1, THEME.portalPurple);
+    atmosphere.addColorStop(0.52, middleColor);
+    atmosphere.addColorStop(1, edgeColor);
     ctx.fillStyle = atmosphere;
     ctx.fillRect(0, 0, width, height);
 
@@ -158,9 +174,89 @@ export class ClockworkBackground {
     drawGear(ctx, width * 0.18, height * 0.3, Math.min(width, height) * 0.25, this.time * 0.12, 0.62);
     drawGear(ctx, width * 0.83, height * 0.72, Math.min(width, height) * 0.34, -this.time * 0.085, 0.52);
     drawGear(ctx, width * 0.79, height * 0.13, Math.min(width, height) * 0.11, this.time * 0.16, 0.5);
+    this.drawLevelAtmosphere(ctx);
     this.drawEngravings(ctx);
     this.drawConstellation(ctx);
     this.particles.render(ctx);
+  }
+
+  drawLevelAtmosphere(ctx) {
+    if (this.backgroundId === "observatory") {
+      this.drawPortal(ctx, this.width * 0.52, this.height * 0.49, this.height * 0.2, THEME.celestialCyan);
+      ctx.save();
+      ctx.globalAlpha = 0.4;
+      ctx.strokeStyle = THEME.antiqueGold;
+      ctx.lineWidth = 3;
+      ctx.beginPath();
+      ctx.moveTo(this.width * 0.17, this.height * 0.67);
+      ctx.lineTo(this.width * 0.42, this.height * 0.46);
+      ctx.lineTo(this.width * 0.58, this.height * 0.4);
+      ctx.stroke();
+      ctx.restore();
+    } else if (this.backgroundId === "labyrinth") {
+      this.drawPortal(ctx, this.width * 0.5, this.height * 0.52, this.height * 0.24, THEME.mysticViolet);
+      ctx.save();
+      ctx.globalAlpha = 0.16;
+      ctx.strokeStyle = THEME.celestialCyan;
+      ctx.lineWidth = 2;
+      for (let index = 0; index < 6; index += 1) {
+        const inset = index * 36;
+        ctx.strokeRect(inset, inset * 0.55, this.width - inset * 2, this.height - inset * 1.1);
+      }
+      ctx.restore();
+    } else if (this.backgroundId === "storm-tower") {
+      this.drawRain(ctx);
+    } else if (this.backgroundId === "astral-gateway") {
+      const pulse = Math.sin(this.time * 1.2) * 8;
+      this.drawPortal(ctx, this.width * 0.5, this.height * 0.5, this.height * 0.32 + pulse, THEME.antiqueGold);
+      this.drawPortal(ctx, this.width * 0.5, this.height * 0.5, this.height * 0.2 - pulse * 0.4, THEME.celestialCyan);
+    }
+  }
+
+  drawPortal(ctx, x, y, radius, color) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(this.time * 0.08);
+    ctx.strokeStyle = color;
+    ctx.shadowColor = color;
+    ctx.shadowBlur = 18;
+    ctx.globalAlpha = 0.56;
+    for (let ring = 0; ring < 3; ring += 1) {
+      ctx.beginPath();
+      ctx.ellipse(0, 0, radius * (1 - ring * 0.2), radius * (1 - ring * 0.06), ring * 0.3, 0, Math.PI * 2);
+      ctx.lineWidth = ring === 0 ? 3 : 1.5;
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  drawRain(ctx) {
+    const count = this.particles.particles.length;
+    ctx.save();
+    ctx.strokeStyle = THEME.celestialCyan;
+    ctx.globalAlpha = 0.28;
+    ctx.lineWidth = 1;
+    for (let index = 0; index < count; index += 1) {
+      const x = (index * 97 + this.time * (90 + (index % 5) * 12)) % this.width;
+      const y = (index * 71 + this.time * (180 + (index % 7) * 10)) % this.height;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x - 5, y + 18);
+      ctx.stroke();
+    }
+    const flash = Math.max(0, Math.sin(this.time * 1.7) - 0.94);
+    if (flash > 0) {
+      ctx.globalAlpha = flash * 8;
+      ctx.strokeStyle = THEME.warmCream;
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(this.width * 0.7, 0);
+      ctx.lineTo(this.width * 0.64, this.height * 0.24);
+      ctx.lineTo(this.width * 0.74, this.height * 0.38);
+      ctx.lineTo(this.width * 0.68, this.height * 0.6);
+      ctx.stroke();
+    }
+    ctx.restore();
   }
 
   drawEngravings(ctx) {
