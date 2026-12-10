@@ -134,6 +134,41 @@ export const LEVELS = Object.freeze([
     portalNode: Object.freeze({ x: 5, y: 4 }),
     lightOrigin: Object.freeze({ x: 0, y: 2 }),
     lightDirection: 0
+  }),
+  Object.freeze({
+    id: 5,
+    title: "The Eternal Astral Gateway",
+    difficulty: "Extreme",
+    mood: "A vast golden portal chamber.",
+    timeLimit: 120,
+    backgroundId: "astral-gateway",
+    wheelTargets: Object.freeze([7, 2, 4]),
+    wheelSequence: Object.freeze([1, 2, 0]),
+    initialOrientations: Object.freeze([0, 0, 0]),
+    hints: Object.freeze([
+      "The final sequence begins with Wheel 2 and ends at Wheel 1.",
+      "Turn the first mirror to 45° to send the beam down the chamber.",
+      "The lower mirror must also be set to 45° to turn the beam east.",
+      "Light the four astral stars and send the beam through the gateway."
+    ]),
+    mirrorGrid: Object.freeze({ width: 7, height: 5 }),
+    mirrors: Object.freeze([
+      Object.freeze({ x: 2, y: 2, orientation: 3 }),
+      Object.freeze({ x: 2, y: 4, orientation: 0 })
+    ]),
+    hazards: Object.freeze([
+      Object.freeze({ x: 3, y: 2 }),
+      Object.freeze({ x: 4, y: 3 })
+    ]),
+    starNodes: Object.freeze([
+      Object.freeze({ x: 1, y: 2 }),
+      Object.freeze({ x: 2, y: 3 }),
+      Object.freeze({ x: 3, y: 4 }),
+      Object.freeze({ x: 4, y: 4 })
+    ]),
+    portalNode: Object.freeze({ x: 5, y: 4 }),
+    lightOrigin: Object.freeze({ x: 0, y: 2 }),
+    lightDirection: 0
   })
 ]);
 
