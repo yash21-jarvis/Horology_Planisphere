@@ -5,7 +5,7 @@ import { pathVisits, traceLight } from "../js/optics.js";
 
 test("the first level is immutable and contains the clockwork puzzle data", () => {
   const level = getLevel(1);
-  assert.equal(LEVELS.length, 2);
+  assert.equal(LEVELS.length, 3);
   assert.equal(level.title, "The Forgotten Clock");
   assert.equal(level.timeLimit, 240);
   assert.deepEqual(level.wheelTargets, [2, 5, 0]);
@@ -21,7 +21,7 @@ test("the first level is immutable and contains the clockwork puzzle data", () =
 
 test("unknown levels produce an explicit error", () => {
   assert.throws(() => getLevel(0), RangeError);
-  assert.throws(() => getLevel(3), RangeError);
+  assert.throws(() => getLevel(4), RangeError);
 });
 
 test("the Mirror Observatory has a solvable reflected route and a distinct sequence", () => {
@@ -37,4 +37,18 @@ test("the Mirror Observatory has a solvable reflected route and a distinct seque
   });
   assert.equal(trace([0, 2]).reason, "hazard");
   assert.equal(pathVisits(trace([1, 1]).path, [...level.starNodes, level.portalNode]), true);
+});
+
+test("the Astral Labyrinth routes north before turning east to its portal", () => {
+  const level = getLevel(3);
+  const trace = (orientations) => traceLight({
+    origin: level.lightOrigin,
+    direction: level.lightDirection,
+    mirrors: level.mirrors.map((mirror, index) => ({ ...mirror, orientation: orientations[index] })),
+    hazards: level.hazards,
+    width: level.mirrorGrid.width,
+    height: level.mirrorGrid.height
+  });
+  assert.equal(pathVisits(trace([2, 5]).path, [...level.starNodes, level.portalNode]), false);
+  assert.equal(pathVisits(trace([3, 3]).path, [...level.starNodes, level.portalNode]), true);
 });

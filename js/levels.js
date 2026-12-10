@@ -66,6 +66,40 @@ export const LEVELS = Object.freeze([
     portalNode: Object.freeze({ x: 5, y: 4 }),
     lightOrigin: Object.freeze({ x: 0, y: 2 }),
     lightDirection: 0
+  }),
+  Object.freeze({
+    id: 3,
+    title: "The Astral Labyrinth",
+    difficulty: "Hard",
+    mood: "A purple underground maze.",
+    timeLimit: 180,
+    backgroundId: "labyrinth",
+    wheelTargets: Object.freeze([5, 1, 3]),
+    wheelSequence: Object.freeze([2, 0, 1]),
+    initialOrientations: Object.freeze([0, 0, 0]),
+    hints: Object.freeze([
+      "The sequence begins at Wheel 3; follow the highlighted step.",
+      "The beam turns north at the first mirror.",
+      "The upper mirror sends the beam east toward the portal.",
+      "Trace the beam past all three star nodes without entering a coil."
+    ]),
+    mirrorGrid: Object.freeze({ width: 7, height: 5 }),
+    mirrors: Object.freeze([
+      Object.freeze({ x: 2, y: 2, orientation: 2 }),
+      Object.freeze({ x: 2, y: 0, orientation: 5 })
+    ]),
+    hazards: Object.freeze([
+      Object.freeze({ x: 3, y: 2 }),
+      Object.freeze({ x: 4, y: 3 })
+    ]),
+    starNodes: Object.freeze([
+      Object.freeze({ x: 1, y: 2 }),
+      Object.freeze({ x: 2, y: 1 }),
+      Object.freeze({ x: 4, y: 0 })
+    ]),
+    portalNode: Object.freeze({ x: 5, y: 0 }),
+    lightOrigin: Object.freeze({ x: 0, y: 2 }),
+    lightDirection: 0
   })
 ]);
 
