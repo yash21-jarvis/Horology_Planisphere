@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { reflectDirection, traceLight } from "../js/optics.js";
+import { pathVisits, reflectDirection, traceLight } from "../js/optics.js";
 
 test("45-degree mirror orientations reflect cardinal and diagonal light exactly", () => {
   assert.equal(reflectDirection(0, 1), 2);
@@ -46,6 +46,7 @@ test("light tracing detects mirror loops and rejects invalid geometry", () => {
 });
 
 test("the first chamber has a valid two-mirror route to its portal node", () => {
+  const nodes = [{ x: 1, y: 2 }, { x: 2, y: 3 }, { x: 4, y: 4 }];
   const trace = (secondMirrorOrientation) => traceLight({
     origin: { x: 0, y: 2 },
     direction: 0,
@@ -58,6 +59,12 @@ test("the first chamber has a valid two-mirror route to its portal node", () => 
   });
   const blocked = trace(0);
   const solved = trace(1);
-  assert.equal(blocked.path.some((cell) => cell.x === 5 && cell.y === 4), false);
-  assert.equal(solved.path.some((cell) => cell.x === 5 && cell.y === 4), true);
+  assert.equal(pathVisits(blocked.path, [...nodes, { x: 5, y: 4 }]), false);
+  assert.equal(pathVisits(solved.path, [...nodes, { x: 5, y: 4 }]), true);
+  assert.equal(pathVisits(solved.path, nodes), true);
+});
+
+test("path visit evaluation handles empty targets and invalid inputs", () => {
+  assert.equal(pathVisits([], []), true);
+  assert.throws(() => pathVisits({}, []), TypeError);
 });

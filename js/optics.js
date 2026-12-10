@@ -15,6 +15,15 @@ export function reflectDirection(incomingDirection, mirrorOrientation) {
   return ((2 * mirrorOrientation - incomingDirection) % 8 + 8) % 8;
 }
 
+export function pathVisits(path, targets) {
+  if (!Array.isArray(path) || !Array.isArray(targets)) {
+    throw new TypeError("A light path and target list must be arrays");
+  }
+  return targets.every((target) =>
+    path.some((point) => point.x === target.x && point.y === target.y)
+  );
+}
+
 export function traceLight({
   origin,
   direction,

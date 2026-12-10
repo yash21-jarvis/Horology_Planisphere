@@ -1,5 +1,5 @@
 import { THEME } from "./theme.js";
-import { traceLight } from "./optics.js";
+import { pathVisits, traceLight } from "./optics.js";
 
 const WHEEL_LAYOUT = [
   { x: 265, y: 334, radius: 83 },
@@ -8,6 +8,11 @@ const WHEEL_LAYOUT = [
 ];
 const TARGETS = [2, 5, 0];
 const MIRROR_GRID = Object.freeze({ width: 7, height: 5, x: 270, y: 198, cell: 60 });
+const STAR_NODES = Object.freeze([
+  Object.freeze({ x: 1, y: 2 }),
+  Object.freeze({ x: 2, y: 3 }),
+  Object.freeze({ x: 4, y: 4 })
+]);
 const PORTAL_NODE = Object.freeze({ x: 5, y: 4 });
 
 export class EscapementSequence {
@@ -100,6 +105,7 @@ export class PuzzleBoard {
 
   renderHud() {
     this.layer.style.pointerEvents = "auto";
+    const litNodes = this.countLitNodes();
     this.layer.innerHTML = `<style>
       .pb-hud { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:space-between; padding:max(20px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left)); pointer-events:none; }
       .pb-top { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; }
@@ -130,7 +136,7 @@ export class PuzzleBoard {
         <div class="pb-label">CHAPTER 01<strong>THE FORGOTTEN CLOCK</strong></div>
         ${this.stage === "wheels"
           ? '<div class="pb-label pb-target">CONSTELLATION SEQUENCE<strong class="pb-sequence"></strong></div>'
-          : '<div class="pb-label pb-target">PORTAL RECEIVER<strong>STAR NODE · 06</strong></div>'}
+          : `<div class="pb-label pb-target">PORTAL RECEIVER<strong>STAR NODES · ${litNodes}/${STAR_NODES.length}</strong></div>`}
         <button class="clockwork-button" data-puzzle-action="menu">MAIN MENU</button>
       </div>
       <div class="pb-controls">
@@ -189,8 +195,12 @@ export class PuzzleBoard {
       const mirror = this.mirrors[this.selectedMirror];
       status.textContent = this.completed
         ? "THE PORTAL RECEIVES THE CELESTIAL LIGHT"
-        : `MIRROR ${this.selectedMirror + 1} · ${mirror.orientation * 45}° · ${this.mirrorStatus}`;
+        : `MIRROR ${this.selectedMirror + 1} · ${mirror.orientation * 45}° · ${this.countLitNodes()}/${STAR_NODES.length} NODES · ${this.mirrorStatus}`;
     }
+  }
+
+  countLitNodes() {
+    return STAR_NODES.filter((node) => pathVisits(this.lightPath, [node])).length;
   }
 
   updateMirrorPath() {
@@ -202,14 +212,15 @@ export class PuzzleBoard {
       height: MIRROR_GRID.height
     });
     this.lightPath = this.lightResult.path;
-    const reached = this.lightPath.some((cell) => cell.x === PORTAL_NODE.x && cell.y === PORTAL_NODE.y);
-    this.mirrorStatus = reached
-      ? "NODE ALIGNED"
+    const allNodesLit = pathVisits(this.lightPath, STAR_NODES);
+    const portalReached = pathVisits(this.lightPath, [PORTAL_NODE]);
+    this.mirrorStatus = allNodesLit && portalReached
+      ? "PORTAL OPEN"
       : this.lightResult.reason === "loop"
         ? "LIGHT TRAPPED IN A LOOP"
-        : "ROUTE THE LIGHT TO STAR NODE 06";
+        : "LIGHT ALL NODES AND OPEN THE PORTAL";
     this.updateMirrorStatus();
-    if (reached && !this.completed) this.complete();
+    if (allNodesLit && portalReached && !this.completed) this.complete();
   }
 
   complete() {
@@ -386,6 +397,10 @@ export class PuzzleBoard {
     const receiver = center(PORTAL_NODE);
     this.drawOpticNode(context, emitter, THEME.antiqueGold);
     this.drawOpticNode(context, receiver, this.completed ? THEME.celestialCyan : THEME.mysticViolet);
+    STAR_NODES.forEach((node, index) => {
+      const lit = pathVisits(this.lightPath, [node]);
+      this.drawStarNode(context, center(node), index + 1, lit);
+    });
     for (let index = 0; index < this.mirrors.length; index += 1) {
       this.drawMirror(context, center(this.mirrors[index]), this.mirrors[index], index === this.selectedMirror);
     }
@@ -393,6 +408,33 @@ export class PuzzleBoard {
     context.font = "600 13px Cinzel, Georgia, serif";
     context.fillText("LIGHT SOURCE", emitter.x, emitter.y - 27);
     context.fillText("STAR NODE 06", receiver.x, receiver.y + 30);
+  }
+
+  drawStarNode(context, point, number, lit) {
+    context.save();
+    context.translate(point.x, point.y);
+    context.beginPath();
+    for (let index = 0; index < 10; index += 1) {
+      const angle = -Math.PI / 2 + index * Math.PI / 5;
+      const radius = index % 2 === 0 ? 13 : 6;
+      const nodeX = Math.cos(angle) * radius;
+      const nodeY = Math.sin(angle) * radius;
+      if (index === 0) context.moveTo(nodeX, nodeY);
+      else context.lineTo(nodeX, nodeY);
+    }
+    context.closePath();
+    context.fillStyle = lit ? THEME.celestialCyan : THEME.royalNavy;
+    context.strokeStyle = lit ? THEME.celestialCyan : THEME.antiqueGold;
+    context.shadowColor = context.strokeStyle;
+    context.shadowBlur = lit ? 18 : 6;
+    context.lineWidth = 2;
+    context.fill();
+    context.stroke();
+    context.restore();
+    context.fillStyle = THEME.warmCream;
+    context.font = "600 12px Cinzel, Georgia, serif";
+    context.textAlign = "center";
+    context.fillText(String(number), point.x, point.y + 4);
   }
 
   drawOpticNode(context, point, color) {
