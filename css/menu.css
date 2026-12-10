@@ -5,3 +5,11 @@
   place-items: center;
   pointer-events: auto;
 }
+
+.ornate-card {
+  border: 2px solid var(--antique-gold);
+  outline: 1px solid var(--brass);
+  outline-offset: 5px;
+  background: linear-gradient(155deg, rgba(23, 38, 74, 0.96), rgba(16, 26, 53, 0.98));
+  box-shadow: inset 0 0 32px rgba(214, 173, 98, 0.1), 0 20px 60px rgba(16, 26, 53, 0.7);
+}
