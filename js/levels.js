@@ -32,6 +32,40 @@ export const LEVELS = Object.freeze([
     portalNode: Object.freeze({ x: 5, y: 4 }),
     lightOrigin: Object.freeze({ x: 0, y: 2 }),
     lightDirection: 0
+  }),
+  Object.freeze({
+    id: 2,
+    title: "The Mirror Observatory",
+    difficulty: "Medium",
+    mood: "Golden mirrors under starlight.",
+    timeLimit: 210,
+    backgroundId: "observatory",
+    wheelTargets: Object.freeze([1, 4, 6]),
+    wheelSequence: Object.freeze([1, 0, 2]),
+    initialOrientations: Object.freeze([0, 0, 0]),
+    hints: Object.freeze([
+      "The sequence begins with Wheel 2, not Wheel 1.",
+      "The first mirror must turn from 0° to 45°.",
+      "The lower mirror turns back from 90° to 45° to guide the beam east.",
+      "Avoid the coil on the upper route, then light every star node."
+    ]),
+    mirrorGrid: Object.freeze({ width: 7, height: 5 }),
+    mirrors: Object.freeze([
+      Object.freeze({ x: 2, y: 2, orientation: 0 }),
+      Object.freeze({ x: 2, y: 4, orientation: 2 })
+    ]),
+    hazards: Object.freeze([
+      Object.freeze({ x: 3, y: 2 }),
+      Object.freeze({ x: 4, y: 3 })
+    ]),
+    starNodes: Object.freeze([
+      Object.freeze({ x: 1, y: 2 }),
+      Object.freeze({ x: 2, y: 3 }),
+      Object.freeze({ x: 4, y: 4 })
+    ]),
+    portalNode: Object.freeze({ x: 5, y: 4 }),
+    lightOrigin: Object.freeze({ x: 0, y: 2 }),
+    lightDirection: 0
   })
 ]);
 
