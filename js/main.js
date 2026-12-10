@@ -74,7 +74,8 @@ game.addState("playing", {
   enter(levelId) {
     this.board = new PuzzleBoard(game, {
       level: getLevel(levelId),
-      onMenu: () => game.changeState("menu")
+      onMenu: () => game.changeState("menu"),
+      onRestart: () => game.changeState("playing", levelId)
     });
     this.levelId = levelId;
   },
@@ -83,6 +84,7 @@ game.addState("playing", {
   },
   update(delta) {
     background.update(delta);
+    this.board.update(delta);
   },
   render(context) {
     background.render(context);

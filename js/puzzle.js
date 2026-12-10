@@ -1,6 +1,7 @@
 import { THEME } from "./theme.js";
 import { pathVisits, traceLight } from "./optics.js";
 import { getLevel } from "./levels.js";
+import { CountdownTimer } from "./timer.js";
 
 const WHEEL_LAYOUT = [
   { x: 265, y: 334, radius: 83 },
@@ -65,12 +66,14 @@ export class StarWheel {
 }
 
 export class PuzzleBoard {
-  constructor(game, { onMenu = () => {}, level = getLevel(1) } = {}) {
+  constructor(game, { onMenu = () => {}, onRestart = () => {}, level = getLevel(1) } = {}) {
     this.game = game;
     this.canvas = game.canvas;
     this.layer = game.interfaceLayer;
     this.onMenu = onMenu;
+    this.onRestart = onRestart;
     this.level = level;
+    this.timer = new CountdownTimer(level.timeLimit);
     this.wheels = level.wheelTargets.map((target, index) =>
       new StarWheel(target, level.initialOrientations[index])
     );
@@ -110,6 +113,7 @@ export class PuzzleBoard {
       .pb-label { padding:11px 16px; color:var(--warm-cream); border:1px solid var(--antique-gold); background:rgba(16,26,53,.86); font:600 13px var(--font-display); letter-spacing:.12em; }
       .pb-label strong { display:block; margin-top:4px; color:var(--antique-gold); font-size:17px; }
       .pb-target { text-align:center; }
+      .pb-timer { min-width:90px; text-align:center; }
       .pb-controls { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:9px; pointer-events:auto; }
       .pb-controls .clockwork-button { min-width:142px; }
       .pb-status { min-width:180px; color:var(--warm-cream); text-align:center; font:600 13px var(--font-display); letter-spacing:.08em; }
@@ -122,6 +126,7 @@ export class PuzzleBoard {
       .pb-complete-card p { color:var(--warm-cream); font-size:18px; }
       @media(max-width:600px) {
         .pb-hud { padding:12px; }
+        .pb-top { flex-wrap:wrap; gap:6px; }
         .pb-label { padding:8px 10px; font-size:10px; }
         .pb-label strong { font-size:13px; }
         .pb-controls { gap:6px; }
@@ -135,6 +140,7 @@ export class PuzzleBoard {
         ${this.stage === "wheels"
           ? '<div class="pb-label pb-target">CONSTELLATION SEQUENCE<strong class="pb-sequence"></strong></div>'
           : `<div class="pb-label pb-target">PORTAL RECEIVER<strong>STAR NODES · ${litNodes}/${this.level.starNodes.length}</strong></div>`}
+        <div class="pb-label pb-timer">TIME REMAINING<strong class="pb-time">${this.timer.displayTime}</strong></div>
         <button class="clockwork-button" data-puzzle-action="menu">MAIN MENU</button>
       </div>
       <div class="pb-controls">
@@ -235,6 +241,31 @@ export class PuzzleBoard {
     this.layer.querySelector(".pb-hud").append(modal);
   }
 
+  update(delta) {
+    if (this.completed) return;
+    this.timer.update(delta);
+    const timeLabel = this.layer.querySelector(".pb-time");
+    if (timeLabel) timeLabel.textContent = this.timer.displayTime;
+    if (this.timer.expired) this.finishOnTimeout();
+  }
+
+  finishOnTimeout() {
+    if (this.completed) return;
+    this.completed = true;
+    const modal = document.createElement("section");
+    modal.className = "pb-complete screen-arrive";
+    modal.innerHTML = `<div class="pb-complete-card parchment-panel">
+      <div class="hp-kicker">The clock runs silent</div>
+      <h2>TIME HAS RUN OUT</h2>
+      <p>Wind the mechanism and try this chapter again.</p>
+      <div class="hp-buttons">
+        <button class="clockwork-button" data-puzzle-action="restart">RESTART CHAPTER</button>
+        <button class="clockwork-button" data-puzzle-action="menu">RETURN TO MENU</button>
+      </div>
+    </div>`;
+    this.layer.querySelector(".pb-hud").append(modal);
+  }
+
   rotate(steps) {
     if (this.completed) return;
     if (this.stage === "mirrors") {
@@ -285,6 +316,7 @@ export class PuzzleBoard {
     if (!button) return;
     const action = button.dataset.puzzleAction;
     if (action === "menu") this.onMenu();
+    else if (action === "restart") this.onRestart();
     else if (action === "previous") this.selectRelative(-1);
     else if (action === "next") this.selectRelative(1);
     else if (action === "rotate-left") this.rotate(-1);
