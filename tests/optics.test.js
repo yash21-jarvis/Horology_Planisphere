@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { pathVisits, reflectDirection, traceLight } from "../js/optics.js";
+import { getLevel } from "../js/levels.js";
 
 test("45-degree mirror orientations reflect cardinal and diagonal light exactly", () => {
   assert.equal(reflectDirection(0, 1), 2);
@@ -66,23 +67,22 @@ test("mainspring hazards stop a light path at the obstruction", () => {
 });
 
 test("the first chamber has a valid two-mirror route to its portal node", () => {
-  const nodes = [{ x: 1, y: 2 }, { x: 2, y: 3 }, { x: 4, y: 4 }];
-  const trace = (secondMirrorOrientation) => traceLight({
-    origin: { x: 0, y: 2 },
-    direction: 0,
-    mirrors: [
-      { x: 2, y: 2, orientation: 1 },
-      { x: 2, y: 4, orientation: secondMirrorOrientation }
-    ],
-    hazards: [{ x: 3, y: 2 }, { x: 4, y: 3 }],
-    width: 7,
-    height: 5
+  const level = getLevel(1);
+  const trace = (orientation) => traceLight({
+    origin: level.lightOrigin,
+    direction: level.lightDirection,
+    mirrors: level.mirrors.map((mirror, index) => ({
+      ...mirror,
+      orientation: index === 1 ? orientation : mirror.orientation
+    })),
+    hazards: level.hazards,
+    width: level.mirrorGrid.width,
+    height: level.mirrorGrid.height
   });
-  const blocked = trace(0);
+  const blocked = trace(level.mirrors[1].orientation);
   const solved = trace(1);
-  assert.equal(pathVisits(blocked.path, [...nodes, { x: 5, y: 4 }]), false);
-  assert.equal(pathVisits(solved.path, [...nodes, { x: 5, y: 4 }]), true);
-  assert.equal(pathVisits(solved.path, nodes), true);
+  assert.equal(pathVisits(blocked.path, [...level.starNodes, level.portalNode]), false);
+  assert.equal(pathVisits(solved.path, [...level.starNodes, level.portalNode]), true);
 });
 
 test("path visit evaluation handles empty targets and invalid inputs", () => {

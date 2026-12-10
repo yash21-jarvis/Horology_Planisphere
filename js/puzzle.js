@@ -1,23 +1,13 @@
 import { THEME } from "./theme.js";
 import { pathVisits, traceLight } from "./optics.js";
+import { getLevel } from "./levels.js";
 
 const WHEEL_LAYOUT = [
   { x: 265, y: 334, radius: 83 },
   { x: 480, y: 334, radius: 83 },
   { x: 695, y: 334, radius: 83 }
 ];
-const TARGETS = [2, 5, 0];
-const MIRROR_GRID = Object.freeze({ width: 7, height: 5, x: 270, y: 198, cell: 60 });
-const STAR_NODES = Object.freeze([
-  Object.freeze({ x: 1, y: 2 }),
-  Object.freeze({ x: 2, y: 3 }),
-  Object.freeze({ x: 4, y: 4 })
-]);
-const MAINSPRING_HAZARDS = Object.freeze([
-  Object.freeze({ x: 3, y: 2 }),
-  Object.freeze({ x: 4, y: 3 })
-]);
-const PORTAL_NODE = Object.freeze({ x: 5, y: 4 });
+const MIRROR_LAYOUT = Object.freeze({ x: 270, y: 198, cell: 60 });
 
 export class EscapementSequence {
   constructor(wheels, requiredOrder = wheels.map((_, index) => index)) {
@@ -75,13 +65,16 @@ export class StarWheel {
 }
 
 export class PuzzleBoard {
-  constructor(game, { onMenu = () => {} } = {}) {
+  constructor(game, { onMenu = () => {}, level = getLevel(1) } = {}) {
     this.game = game;
     this.canvas = game.canvas;
     this.layer = game.interfaceLayer;
     this.onMenu = onMenu;
-    this.wheels = TARGETS.map((target) => new StarWheel(target));
-    this.sequence = new EscapementSequence(this.wheels);
+    this.level = level;
+    this.wheels = level.wheelTargets.map((target, index) =>
+      new StarWheel(target, level.initialOrientations[index])
+    );
+    this.sequence = new EscapementSequence(this.wheels, level.wheelSequence);
     this.selected = 0;
     this.selectedMirror = 0;
     this.stage = "wheels";
@@ -138,10 +131,10 @@ export class PuzzleBoard {
     </style>
     <div class="pb-hud" aria-label="Puzzle controls">
       <div class="pb-top">
-        <div class="pb-label">CHAPTER 01<strong>THE FORGOTTEN CLOCK</strong></div>
+        <div class="pb-label">CHAPTER ${String(this.level.id).padStart(2, "0")}<strong>${this.level.title.toUpperCase()}</strong></div>
         ${this.stage === "wheels"
           ? '<div class="pb-label pb-target">CONSTELLATION SEQUENCE<strong class="pb-sequence"></strong></div>'
-          : `<div class="pb-label pb-target">PORTAL RECEIVER<strong>STAR NODES · ${litNodes}/${STAR_NODES.length}</strong></div>`}
+          : `<div class="pb-label pb-target">PORTAL RECEIVER<strong>STAR NODES · ${litNodes}/${this.level.starNodes.length}</strong></div>`}
         <button class="clockwork-button" data-puzzle-action="menu">MAIN MENU</button>
       </div>
       <div class="pb-controls">
@@ -186,11 +179,8 @@ export class PuzzleBoard {
 
   startMirrorStage() {
     this.stage = "mirrors";
-    this.mirrors = [
-      { x: 2, y: 2, orientation: 1 },
-      { x: 2, y: 4, orientation: 0 }
-    ];
-    this.hazards = MAINSPRING_HAZARDS.map((hazard) => ({ ...hazard }));
+    this.mirrors = this.level.mirrors.map((mirror) => ({ ...mirror }));
+    this.hazards = this.level.hazards.map((hazard) => ({ ...hazard }));
     this.renderHud();
     this.updateMirrorPath();
   }
@@ -201,26 +191,26 @@ export class PuzzleBoard {
       const mirror = this.mirrors[this.selectedMirror];
       status.textContent = this.completed
         ? "THE PORTAL RECEIVES THE CELESTIAL LIGHT"
-        : `MIRROR ${this.selectedMirror + 1} · ${mirror.orientation * 45}° · ${this.countLitNodes()}/${STAR_NODES.length} NODES · ${this.mirrorStatus}`;
+        : `MIRROR ${this.selectedMirror + 1} · ${mirror.orientation * 45}° · ${this.countLitNodes()}/${this.level.starNodes.length} NODES · ${this.mirrorStatus}`;
     }
   }
 
   countLitNodes() {
-    return STAR_NODES.filter((node) => pathVisits(this.lightPath, [node])).length;
+    return this.level.starNodes.filter((node) => pathVisits(this.lightPath, [node])).length;
   }
 
   updateMirrorPath() {
     this.lightResult = traceLight({
-      origin: { x: 0, y: 2 },
-      direction: 0,
+      origin: this.level.lightOrigin,
+      direction: this.level.lightDirection,
       mirrors: this.mirrors,
       hazards: this.hazards,
-      width: MIRROR_GRID.width,
-      height: MIRROR_GRID.height
+      width: this.level.mirrorGrid.width,
+      height: this.level.mirrorGrid.height
     });
     this.lightPath = this.lightResult.path;
-    const allNodesLit = pathVisits(this.lightPath, STAR_NODES);
-    const portalReached = pathVisits(this.lightPath, [PORTAL_NODE]);
+    const allNodesLit = pathVisits(this.lightPath, this.level.starNodes);
+    const portalReached = pathVisits(this.lightPath, [this.level.portalNode]);
     this.mirrorStatus = allNodesLit && portalReached
       ? "PORTAL OPEN"
       : this.lightResult.reason === "loop"
@@ -307,8 +297,8 @@ export class PuzzleBoard {
     const x = (event.clientX - rect.left - this.game.offsetX) / this.game.scale;
     const y = (event.clientY - rect.top - this.game.offsetY) / this.game.scale;
     if (this.stage === "mirrors") {
-      const column = Math.floor((x - MIRROR_GRID.x) / MIRROR_GRID.cell);
-      const row = Math.floor((y - MIRROR_GRID.y) / MIRROR_GRID.cell);
+      const column = Math.floor((x - MIRROR_LAYOUT.x) / MIRROR_LAYOUT.cell);
+      const row = Math.floor((y - MIRROR_LAYOUT.y) / MIRROR_LAYOUT.cell);
       const index = this.mirrors.findIndex((mirror) => mirror.x === column && mirror.y === row);
       if (index >= 0) this.select(index);
       return;
@@ -352,7 +342,8 @@ export class PuzzleBoard {
   }
 
   drawMirrorBoard(context) {
-    const { width, height, x, y, cell } = MIRROR_GRID;
+    const { width, height } = this.level.mirrorGrid;
+    const { x, y, cell } = MIRROR_LAYOUT;
     const center = (point) => ({
       x: x + (point.x + 0.5) * cell,
       y: y + (point.y + 0.5) * cell
@@ -406,11 +397,11 @@ export class PuzzleBoard {
       context.restore();
     }
 
-    const emitter = center({ x: 0, y: 2 });
-    const receiver = center(PORTAL_NODE);
+    const emitter = center(this.level.lightOrigin);
+    const receiver = center(this.level.portalNode);
     this.drawOpticNode(context, emitter, THEME.antiqueGold);
     this.drawOpticNode(context, receiver, this.completed ? THEME.celestialCyan : THEME.mysticViolet);
-    STAR_NODES.forEach((node, index) => {
+    this.level.starNodes.forEach((node, index) => {
       const lit = pathVisits(this.lightPath, [node]);
       this.drawStarNode(context, center(node), index + 1, lit);
     });
