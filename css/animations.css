@@ -1,0 +1,5 @@
+@keyframes celestial-glow {
+  50% {
+    filter: brightness(1.3);
+  }
+}
