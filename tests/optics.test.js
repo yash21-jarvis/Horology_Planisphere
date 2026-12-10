@@ -43,6 +43,26 @@ test("light tracing detects mirror loops and rejects invalid geometry", () => {
     width: 3,
     height: 3
   }), RangeError);
+  assert.throws(() => traceLight({
+    origin: { x: 0, y: 0 },
+    direction: 0,
+    mirrors: [{ x: 1, y: 0, orientation: 0 }],
+    hazards: [{ x: 1, y: 0 }],
+    width: 3,
+    height: 3
+  }), RangeError);
+});
+
+test("mainspring hazards stop a light path at the obstruction", () => {
+  const result = traceLight({
+    origin: { x: 0, y: 1 },
+    direction: 0,
+    hazards: [{ x: 1, y: 1 }],
+    width: 4,
+    height: 3
+  });
+  assert.equal(result.reason, "hazard");
+  assert.deepEqual(result.path.at(-1), { x: 1, y: 1, direction: 0, hazard: true });
 });
 
 test("the first chamber has a valid two-mirror route to its portal node", () => {
@@ -54,6 +74,7 @@ test("the first chamber has a valid two-mirror route to its portal node", () => 
       { x: 2, y: 2, orientation: 1 },
       { x: 2, y: 4, orientation: secondMirrorOrientation }
     ],
+    hazards: [{ x: 3, y: 2 }, { x: 4, y: 3 }],
     width: 7,
     height: 5
   });

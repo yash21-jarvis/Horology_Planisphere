@@ -28,6 +28,7 @@ export function traceLight({
   origin,
   direction,
   mirrors = [],
+  hazards = [],
   width,
   height,
   maxSteps = width * height * 8
@@ -41,15 +42,29 @@ export function traceLight({
   }
   assertDirection(direction, "Initial direction");
   if (!Array.isArray(mirrors)) throw new TypeError("Mirrors must be an array");
+  if (!Array.isArray(hazards)) throw new TypeError("Hazards must be an array");
   if (!Number.isInteger(maxSteps) || maxSteps < 1) {
     throw new RangeError("Maximum light steps must be a positive integer");
   }
+  const occupiedCells = new Set();
   for (const mirror of mirrors) {
     if (!Number.isInteger(mirror.x) || !Number.isInteger(mirror.y) ||
       mirror.x < 0 || mirror.x >= width || mirror.y < 0 || mirror.y >= height) {
       throw new RangeError("Every mirror must be placed inside the grid");
     }
     assertDirection(mirror.orientation, "Mirror orientation");
+    const key = `${mirror.x},${mirror.y}`;
+    if (occupiedCells.has(key)) throw new RangeError("Only one optical object may occupy a grid cell");
+    occupiedCells.add(key);
+  }
+  for (const hazard of hazards) {
+    if (!Number.isInteger(hazard.x) || !Number.isInteger(hazard.y) ||
+      hazard.x < 0 || hazard.x >= width || hazard.y < 0 || hazard.y >= height) {
+      throw new RangeError("Every hazard must be placed inside the grid");
+    }
+    const key = `${hazard.x},${hazard.y}`;
+    if (occupiedCells.has(key)) throw new RangeError("Only one optical object may occupy a grid cell");
+    occupiedCells.add(key);
   }
 
   const path = [{ x: origin.x, y: origin.y, direction }];
@@ -72,6 +87,10 @@ export function traceLight({
 
     x = nextX;
     y = nextY;
+    if (hazards.some((hazard) => hazard.x === x && hazard.y === y)) {
+      path.push({ x, y, direction: heading, hazard: true });
+      return { path, direction: heading, reason: "hazard" };
+    }
     const segment = { x, y, direction: heading };
     const mirror = mirrors.find((entry) => entry.x === x && entry.y === y);
     if (mirror) {

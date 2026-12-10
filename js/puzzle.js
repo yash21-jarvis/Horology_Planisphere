@@ -13,6 +13,10 @@ const STAR_NODES = Object.freeze([
   Object.freeze({ x: 2, y: 3 }),
   Object.freeze({ x: 4, y: 4 })
 ]);
+const MAINSPRING_HAZARDS = Object.freeze([
+  Object.freeze({ x: 3, y: 2 }),
+  Object.freeze({ x: 4, y: 3 })
+]);
 const PORTAL_NODE = Object.freeze({ x: 5, y: 4 });
 
 export class EscapementSequence {
@@ -82,6 +86,7 @@ export class PuzzleBoard {
     this.selectedMirror = 0;
     this.stage = "wheels";
     this.mirrors = [];
+    this.hazards = [];
     this.lightPath = [];
     this.lightResult = null;
     this.mirrorStatus = "";
@@ -185,6 +190,7 @@ export class PuzzleBoard {
       { x: 2, y: 2, orientation: 1 },
       { x: 2, y: 4, orientation: 0 }
     ];
+    this.hazards = MAINSPRING_HAZARDS.map((hazard) => ({ ...hazard }));
     this.renderHud();
     this.updateMirrorPath();
   }
@@ -208,6 +214,7 @@ export class PuzzleBoard {
       origin: { x: 0, y: 2 },
       direction: 0,
       mirrors: this.mirrors,
+      hazards: this.hazards,
       width: MIRROR_GRID.width,
       height: MIRROR_GRID.height
     });
@@ -218,6 +225,8 @@ export class PuzzleBoard {
       ? "PORTAL OPEN"
       : this.lightResult.reason === "loop"
         ? "LIGHT TRAPPED IN A LOOP"
+        : this.lightResult.reason === "hazard"
+          ? "MAINSPRING COIL BLOCKS THE BEAM"
         : "LIGHT ALL NODES AND OPEN THE PORTAL";
     this.updateMirrorStatus();
     if (allNodesLit && portalReached && !this.completed) this.complete();
@@ -376,6 +385,10 @@ export class PuzzleBoard {
     }
     context.restore();
 
+    for (const hazard of this.hazards) {
+      this.drawMainspring(context, center(hazard));
+    }
+
     if (this.lightPath.length > 1) {
       context.save();
       context.beginPath();
@@ -447,6 +460,26 @@ export class PuzzleBoard {
     context.lineWidth = 3;
     context.shadowColor = color;
     context.shadowBlur = 16;
+    context.stroke();
+    context.restore();
+  }
+
+  drawMainspring(context, point) {
+    context.save();
+    context.translate(point.x, point.y);
+    context.strokeStyle = THEME.dangerRed;
+    context.lineWidth = 3;
+    context.shadowColor = THEME.dangerRed;
+    context.shadowBlur = 10;
+    context.beginPath();
+    context.arc(0, 0, 15, 0, Math.PI * 2);
+    context.stroke();
+    context.beginPath();
+    for (let turn = 0; turn < 3; turn += 1) {
+      const start = turn * Math.PI * 2 / 3;
+      context.moveTo(Math.cos(start) * 3, Math.sin(start) * 3);
+      context.lineTo(Math.cos(start + Math.PI / 3) * 12, Math.sin(start + Math.PI / 3) * 12);
+    }
     context.stroke();
     context.restore();
   }
