@@ -1,0 +1,8 @@
+{
+  "name": "horology-planisphere",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test"
+  }
+}
