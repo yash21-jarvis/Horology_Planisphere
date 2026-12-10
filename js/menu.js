@@ -121,7 +121,7 @@ export class Menu {
             <h3>Restore the celestial clock</h3>
             <p>Rotate the brass star wheels until their constellations align. Operate the escapement to release the mechanism, then guide celestial light through the mirror array to each star node and awaken the portal.</p>
             <h3>Controls</h3>
-            <p>A / Left and D / Right rotate the selected wheel. W / Up and S / Down select a mechanism. Space activates the escapement. E switches a mirror by exactly 45 degrees. Escape pauses; R restarts.</p>
+            <p>A / Left and D / Right rotate the selected wheel. W / Up and S / Down select a mechanism. Space activates the escapement. E switches a mirror by exactly 45 degrees. H shows a hint. Escape returns to the main menu.</p>
             <h3>Careful clockkeeping</h3>
             <p>Follow the constellation sequence, mind each mirror's eight exact orientations, use hints wisely, and avoid slipping mainspring coils. Complete the level before its energy or time runs out.</p>
           </div>

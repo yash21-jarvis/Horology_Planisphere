@@ -2,6 +2,7 @@ import { THEME } from "./theme.js";
 import { pathVisits, traceLight } from "./optics.js";
 import { getLevel } from "./levels.js";
 import { CountdownTimer } from "./timer.js";
+import { HintSequence } from "./hints.js";
 
 const WHEEL_LAYOUT = [
   { x: 265, y: 334, radius: 83 },
@@ -74,6 +75,7 @@ export class PuzzleBoard {
     this.onRestart = onRestart;
     this.level = level;
     this.timer = new CountdownTimer(level.timeLimit);
+    this.hints = new HintSequence(level.hints);
     this.wheels = level.wheelTargets.map((target, index) =>
       new StarWheel(target, level.initialOrientations[index])
     );
@@ -114,6 +116,7 @@ export class PuzzleBoard {
       .pb-label strong { display:block; margin-top:4px; color:var(--antique-gold); font-size:17px; }
       .pb-target { text-align:center; }
       .pb-timer { min-width:90px; text-align:center; }
+      .pb-hint { position:absolute; top:94px; left:50%; width:min(440px,calc(100% - 32px)); margin:0; padding:10px 16px; color:var(--warm-cream); border:1px solid var(--celestial-cyan); background:rgba(16,26,53,.92); text-align:center; font-size:17px; transform:translateX(-50%); }
       .pb-controls { display:flex; justify-content:center; align-items:center; flex-wrap:wrap; gap:9px; pointer-events:auto; }
       .pb-controls .clockwork-button { min-width:142px; }
       .pb-status { min-width:180px; color:var(--warm-cream); text-align:center; font:600 13px var(--font-display); letter-spacing:.08em; }
@@ -143,6 +146,7 @@ export class PuzzleBoard {
         <div class="pb-label pb-timer">TIME REMAINING<strong class="pb-time">${this.timer.displayTime}</strong></div>
         <button class="clockwork-button" data-puzzle-action="menu">MAIN MENU</button>
       </div>
+      <p class="pb-hint" aria-live="polite" hidden></p>
       <div class="pb-controls">
         ${this.stage === "wheels"
           ? '<button class="clockwork-button" data-puzzle-action="previous">PREVIOUS WHEEL</button>'
@@ -152,7 +156,8 @@ export class PuzzleBoard {
         <button class="clockwork-button" data-puzzle-action="rotate-right">ROTATE RIGHT</button>
         ${this.stage === "wheels"
           ? '<button class="clockwork-button" data-puzzle-action="next">NEXT WHEEL</button><button class="clockwork-button" data-puzzle-action="escapement">OPERATE ESCAPEMENT</button>'
-          : '<button class="clockwork-button" data-puzzle-action="next">NEXT MIRROR</button><button class="clockwork-button" data-puzzle-action="menu">RETURN TO MENU</button>'}
+          : '<button class="clockwork-button" data-puzzle-action="next">NEXT MIRROR</button>'}
+        <button class="clockwork-button" data-puzzle-action="hint">HINT</button>
       </div>
     </div>`;
     if (this.stage === "wheels") this.updateStatus();
@@ -203,6 +208,15 @@ export class PuzzleBoard {
 
   countLitNodes() {
     return this.level.starNodes.filter((node) => pathVisits(this.lightPath, [node])).length;
+  }
+
+  showHint() {
+    const hint = this.hints.next();
+    const hintPanel = this.layer.querySelector(".pb-hint");
+    if (hintPanel && hint) {
+      hintPanel.textContent = hint;
+      hintPanel.hidden = false;
+    }
   }
 
   updateMirrorPath() {
@@ -322,6 +336,7 @@ export class PuzzleBoard {
     else if (action === "rotate-left") this.rotate(-1);
     else if (action === "rotate-right") this.rotate(1);
     else if (action === "escapement") this.activateEscapement();
+    else if (action === "hint") this.showHint();
   }
 
   handlePointer(event) {
@@ -352,6 +367,7 @@ export class PuzzleBoard {
     else if (event.code === "KeyS" || event.code === "ArrowDown") this.selectRelative(1);
     else if (event.code === "Space") this.activateEscapement();
     else if (event.code === "KeyE" && this.stage === "mirrors") this.rotate(1);
+    else if (event.code === "KeyH") this.showHint();
     else return;
     event.preventDefault();
   }

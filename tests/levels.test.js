@@ -9,6 +9,7 @@ test("the first level is immutable and contains the clockwork puzzle data", () =
   assert.equal(level.timeLimit, 240);
   assert.deepEqual(level.wheelTargets, [2, 5, 0]);
   assert.deepEqual(level.wheelSequence, [0, 1, 2]);
+  assert.equal(level.hints.length, 4);
   assert.equal(level.mirrors.length, 2);
   assert.equal(level.hazards.length, 2);
   assert.equal(level.starNodes.length, 3);
