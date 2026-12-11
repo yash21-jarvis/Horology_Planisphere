@@ -110,6 +110,7 @@ export class PuzzleBoard {
     this.completed = false;
     this.paused = false;
     this.settingsOpen = false;
+    this.orientationBlocked = false;
     this.handlePointer = this.handlePointer.bind(this);
     this.handleClick = this.handleClick.bind(this);
     this.handleKeyDown = this.handleKeyDown.bind(this);
@@ -133,6 +134,7 @@ export class PuzzleBoard {
     this.layer.innerHTML = `<style>
       .pb-hud { position:absolute; inset:0; display:flex; flex-direction:column; justify-content:space-between; padding:max(20px,env(safe-area-inset-top)) max(22px,env(safe-area-inset-right)) max(20px,env(safe-area-inset-bottom)) max(22px,env(safe-area-inset-left)); pointer-events:none; }
       .pb-top { display:flex; justify-content:space-between; align-items:flex-start; gap:16px; }
+      .pb-top .clockwork-button { pointer-events:auto; }
       .pb-label { padding:11px 16px; color:var(--warm-cream); border:1px solid var(--antique-gold); background:rgba(16,26,53,.86); font:600 13px var(--font-display); letter-spacing:.12em; }
       .pb-label strong { display:block; margin-top:4px; color:var(--antique-gold); font-size:17px; }
       .pb-target { text-align:center; }
@@ -148,6 +150,10 @@ export class PuzzleBoard {
       .pb-complete-card { max-width:440px; padding:26px 36px; text-align:center; }
       .pb-complete-card h2 { color:var(--antique-gold); font:700 30px var(--font-display); }
       .pb-complete-card p { color:var(--warm-cream); font-size:18px; }
+      .pb-orientation { position:absolute; inset:0; z-index:2; display:grid; place-items:center; padding:24px; background:rgba(16,26,53,.94); text-align:center; pointer-events:auto; }
+      .pb-orientation-card { max-width:420px; padding:26px 34px; }
+      .pb-orientation-card h2 { color:var(--antique-gold); font:700 26px var(--font-display); }
+      .pb-orientation-card p { color:var(--warm-cream); font-size:19px; }
       @media(max-width:600px) {
         .pb-hud { padding:12px; }
         .pb-top { flex-wrap:wrap; gap:6px; }
@@ -163,7 +169,7 @@ export class PuzzleBoard {
         <div class="pb-label">CHAPTER ${String(this.level.id).padStart(2, "0")}<strong>${this.level.title.toUpperCase()}</strong></div>
         ${this.stage === "wheels"
           ? '<div class="pb-label pb-target">CONSTELLATION SEQUENCE<strong class="pb-sequence"></strong></div>'
-          : `<div class="pb-label pb-target">PORTAL RECEIVER<strong>STAR NODES · ${litNodes}/${this.level.starNodes.length}</strong></div>`}
+          : `<div class="pb-label pb-target">PORTAL RECEIVER<strong>STAR NODES · <span class="pb-node-count">${litNodes}/${this.level.starNodes.length}</span></strong></div>`}
         <div class="pb-label pb-timer">TIME REMAINING<strong class="pb-time">${this.timer.displayTime}</strong></div>
         <button class="clockwork-button" data-puzzle-action="pause">PAUSE</button>
         <button class="clockwork-button" data-puzzle-action="menu">MAIN MENU</button>
@@ -184,6 +190,7 @@ export class PuzzleBoard {
     </div>`;
     if (this.stage === "wheels") this.updateStatus();
     else this.updateMirrorStatus();
+    this.handleResize();
   }
 
   updateStatus() {
@@ -251,6 +258,8 @@ export class PuzzleBoard {
       height: this.level.mirrorGrid.height
     });
     this.lightPath = this.lightResult.path;
+    const nodeCount = this.layer.querySelector(".pb-node-count");
+    if (nodeCount) nodeCount.textContent = `${this.countLitNodes()}/${this.level.starNodes.length}`;
     const allNodesLit = pathVisits(this.lightPath, this.level.starNodes);
     const portalReached = pathVisits(this.lightPath, [this.level.portalNode]);
     this.mirrorStatus = allNodesLit && portalReached
@@ -290,7 +299,7 @@ export class PuzzleBoard {
   }
 
   update(delta) {
-    if (this.completed || this.paused) return;
+    if (this.completed || this.paused || this.orientationBlocked) return;
     this.timer.update(delta);
     const timeLabel = this.layer.querySelector(".pb-time");
     if (timeLabel) timeLabel.textContent = this.timer.displayTime;
@@ -400,6 +409,7 @@ export class PuzzleBoard {
   }
 
   handleKeyDown(event) {
+    if (this.orientationBlocked) return;
     if (event.code === "Escape") {
       if (this.settingsOpen) this.showPause();
       else if (this.paused) this.resume();
@@ -461,6 +471,24 @@ export class PuzzleBoard {
         </div>
       </div>
     </section>`;
+  }
+
+  handleResize() {
+    const shouldBlock = window.innerWidth <= 700 && window.innerHeight > window.innerWidth;
+    this.orientationBlocked = shouldBlock;
+    const existing = this.layer.querySelector(".pb-orientation");
+    if (shouldBlock && !existing) {
+      const prompt = document.createElement("section");
+      prompt.className = "pb-orientation screen-arrive";
+      prompt.innerHTML = `<div class="pb-orientation-card parchment-panel">
+        <div class="hp-kicker">A wider sky awaits</div>
+        <h2>ROTATE YOUR DEVICE</h2>
+        <p>This clockwork chamber is designed for landscape play. Turn your device to continue; your timer is paused.</p>
+      </div>`;
+      this.layer.append(prompt);
+    } else if (!shouldBlock && existing) {
+      existing.remove();
+    }
   }
 
   render(context) {

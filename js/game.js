@@ -36,7 +36,7 @@ export class Game {
   }
 
   resize() {
-    const ratio = window.devicePixelRatio || 1;
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
     const viewportWidth = window.innerWidth;
     const viewportHeight = window.innerHeight;
     this.canvas.width = Math.round(viewportWidth * ratio);
@@ -70,7 +70,7 @@ export class Game {
     if (!this.running) return;
     const delta = Math.min(this.maxDelta, Math.max(0, (timestamp - this.lastTime) / 1000));
     this.lastTime = timestamp;
-    const ratio = window.devicePixelRatio || 1;
+    const ratio = Math.min(window.devicePixelRatio || 1, 2);
     this.context.setTransform(1, 0, 0, 1, 0, 0);
     this.context.fillStyle = "#101A35";
     this.context.fillRect(0, 0, this.canvas.width, this.canvas.height);

@@ -126,8 +126,11 @@ game.addState("playing", {
   exit() {
     this.board.destroy();
   },
+  resize() {
+    this.board.handleResize();
+  },
   update(delta) {
-    if (!this.board.paused) background.update(delta);
+    if (!this.board.paused && !this.board.orientationBlocked) background.update(delta);
     this.board.update(delta);
   },
   render(context) {
