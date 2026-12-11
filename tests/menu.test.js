@@ -34,6 +34,10 @@ class FakeLayer {
     }
     return this.elements.get(selector);
   }
+
+  querySelectorAll() {
+    return [];
+  }
 }
 
 test("main menu offers every destination and level select locks unopened chapters", () => {
@@ -84,4 +88,13 @@ test("level cards show unlocked state, saved time, and earned stars", () => {
   assert.doesNotMatch(layer.innerHTML, /data-level="2"[^>]*disabled/);
   assert.match(layer.innerHTML, /BEST 01:25 · ★★☆/);
   assert.match(layer.innerHTML, /data-level="3"[^>]*disabled/);
+});
+
+test("settings can return to an active pause screen", () => {
+  const layer = new FakeLayer();
+  const menu = new Menu({ interfaceLayer: layer });
+  let returned = false;
+  menu.showSettings(() => { returned = true; });
+  menu.showPanel("back");
+  assert.equal(returned, true);
 });

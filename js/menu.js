@@ -121,7 +121,7 @@ export class Menu {
             <h3>Restore the celestial clock</h3>
             <p>Rotate the brass star wheels until their constellations align. Operate the escapement to release the mechanism, then guide celestial light through the mirror array to each star node and awaken the portal.</p>
             <h3>Controls</h3>
-            <p>A / Left and D / Right rotate the selected wheel. W / Up and S / Down select a mechanism. Space activates the escapement. E switches a mirror by exactly 45 degrees. H shows a hint. Escape returns to the main menu.</p>
+            <p>A / Left and D / Right rotate the selected wheel. W / Up and S / Down select a mechanism. Space activates the escapement. E switches a mirror by exactly 45 degrees. H shows a hint. Escape pauses or resumes the chapter.</p>
             <h3>Careful clockkeeping</h3>
             <p>Follow the constellation sequence, mind each mirror's eight exact orientations, use hints wisely, and avoid slipping mainspring coils. Complete the level before its energy or time runs out.</p>
           </div>
@@ -130,8 +130,9 @@ export class Menu {
       </section>`;
   }
 
-  showSettings() {
+  showSettings(onBack = () => this.showMain()) {
     this.screen = "settings";
+    this.settingsBack = onBack;
     this.settings.sound = this.getStats().sound !== false;
     this.layer.style.pointerEvents = "auto";
     this.layer.innerHTML = `<style>${MENU_CSS}</style>
@@ -193,7 +194,14 @@ export class Menu {
     if (action === "howto") return this.showHowToPlay();
     if (action === "settings") return this.showSettings();
     if (action === "credits") return this.showCredits();
-    if (action === "back") return this.showMain();
+    if (action === "back") {
+      if (this.screen === "settings" && this.settingsBack) {
+        const onBack = this.settingsBack;
+        this.settingsBack = null;
+        return onBack();
+      }
+      return this.showMain();
+    }
     if (action === "levels") return this.onAction("levels");
     if (action === "start") return this.onAction("start");
     if (action === "sound") return this.onAction("sound");

@@ -73,6 +73,7 @@ export class PuzzleBoard {
     onRestart = () => {},
     onNext = () => {},
     onComplete = () => {},
+    onSettings = () => {},
     level = getLevel(1)
   } = {}) {
     this.game = game;
@@ -82,6 +83,7 @@ export class PuzzleBoard {
     this.onRestart = onRestart;
     this.onNext = onNext;
     this.onComplete = onComplete;
+    this.onSettings = onSettings;
     this.level = level;
     this.timer = new CountdownTimer(level.timeLimit);
     this.hints = new HintSequence(level.hints);
@@ -98,6 +100,8 @@ export class PuzzleBoard {
     this.lightResult = null;
     this.mirrorStatus = "";
     this.completed = false;
+    this.paused = false;
+    this.settingsOpen = false;
     this.handlePointer = this.handlePointer.bind(this);
     this.handleClick = this.handleClick.bind(this);
     this.handleKeyDown = this.handleKeyDown.bind(this);
@@ -153,6 +157,7 @@ export class PuzzleBoard {
           ? '<div class="pb-label pb-target">CONSTELLATION SEQUENCE<strong class="pb-sequence"></strong></div>'
           : `<div class="pb-label pb-target">PORTAL RECEIVER<strong>STAR NODES · ${litNodes}/${this.level.starNodes.length}</strong></div>`}
         <div class="pb-label pb-timer">TIME REMAINING<strong class="pb-time">${this.timer.displayTime}</strong></div>
+        <button class="clockwork-button" data-puzzle-action="pause">PAUSE</button>
         <button class="clockwork-button" data-puzzle-action="menu">MAIN MENU</button>
       </div>
       <p class="pb-hint" aria-live="polite" hidden></p>
@@ -164,8 +169,8 @@ export class PuzzleBoard {
         <span class="pb-status" aria-live="polite"></span>
         <button class="clockwork-button" data-puzzle-action="rotate-right">ROTATE RIGHT</button>
         ${this.stage === "wheels"
-          ? '<button class="clockwork-button" data-puzzle-action="next">NEXT WHEEL</button><button class="clockwork-button" data-puzzle-action="escapement">OPERATE ESCAPEMENT</button>'
-          : '<button class="clockwork-button" data-puzzle-action="next">NEXT MIRROR</button>'}
+          ? '<button class="clockwork-button" data-puzzle-action="select-next">NEXT WHEEL</button><button class="clockwork-button" data-puzzle-action="escapement">OPERATE ESCAPEMENT</button>'
+          : '<button class="clockwork-button" data-puzzle-action="select-next">NEXT MIRROR</button>'}
         <button class="clockwork-button" data-puzzle-action="hint">HINT</button>
       </div>
     </div>`;
@@ -267,7 +272,7 @@ export class PuzzleBoard {
       <div class="hp-buttons">
         ${isFinal
           ? '<button class="clockwork-button" data-puzzle-action="restart">PLAY AGAIN</button>'
-          : '<button class="clockwork-button" data-puzzle-action="next">NEXT CHAPTER</button>'}
+          : '<button class="clockwork-button" data-puzzle-action="next-chapter">NEXT CHAPTER</button>'}
         <button class="clockwork-button" data-puzzle-action="restart">REPLAY CHAPTER</button>
         <button class="clockwork-button" data-puzzle-action="menu">RETURN TO MENU</button>
       </div>
@@ -276,7 +281,7 @@ export class PuzzleBoard {
   }
 
   update(delta) {
-    if (this.completed) return;
+    if (this.completed || this.paused) return;
     this.timer.update(delta);
     const timeLabel = this.layer.querySelector(".pb-time");
     if (timeLabel) timeLabel.textContent = this.timer.displayTime;
@@ -351,9 +356,12 @@ export class PuzzleBoard {
     const action = button.dataset.puzzleAction;
     if (action === "menu") this.onMenu();
     else if (action === "restart") this.onRestart();
-    else if (action === "next") this.onNext();
+    else if (action === "next-chapter") this.onNext();
+    else if (action === "pause") this.pause();
+    else if (action === "resume") this.resume();
+    else if (action === "settings") this.openSettings();
     else if (action === "previous") this.selectRelative(-1);
-    else if (action === "next") this.selectRelative(1);
+    else if (action === "select-next") this.selectRelative(1);
     else if (action === "rotate-left") this.rotate(-1);
     else if (action === "rotate-right") this.rotate(1);
     else if (action === "escapement") this.activateEscapement();
@@ -379,9 +387,12 @@ export class PuzzleBoard {
 
   handleKeyDown(event) {
     if (event.code === "Escape") {
-      this.onMenu();
+      if (this.settingsOpen) this.showPause();
+      else if (this.paused) this.resume();
+      else this.pause();
       return;
     }
+    if (this.paused) return;
     if (event.code === "KeyA" || event.code === "ArrowLeft") this.rotate(-1);
     else if (event.code === "KeyD" || event.code === "ArrowRight") this.rotate(1);
     else if (event.code === "KeyW" || event.code === "ArrowUp") this.selectRelative(-1);
@@ -391,6 +402,49 @@ export class PuzzleBoard {
     else if (event.code === "KeyH") this.showHint();
     else return;
     event.preventDefault();
+  }
+
+  pause() {
+    if (this.completed || this.paused) return;
+    this.paused = true;
+    this.showPause();
+  }
+
+  resume() {
+    if (!this.paused) return;
+    this.paused = false;
+    this.settingsOpen = false;
+    this.renderHud();
+  }
+
+  openSettings() {
+    this.settingsOpen = true;
+    this.onSettings(() => this.showPause());
+  }
+
+  showPause() {
+    this.paused = true;
+    this.settingsOpen = false;
+    this.layer.style.pointerEvents = "auto";
+    this.layer.innerHTML = `<style>
+      .pb-pause { position:absolute; inset:0; display:grid; place-items:center; padding:24px; background:rgba(16,26,53,.78); pointer-events:auto; }
+      .pb-pause-card { width:min(440px,100%); padding:28px 36px; text-align:center; }
+      .pb-pause-card h2 { color:var(--antique-gold); font:700 32px var(--font-display); }
+      .pb-pause-actions { display:grid; gap:10px; }
+      .pb-pause-actions .clockwork-button { width:100%; }
+    </style>
+    <section class="pb-pause screen-arrive" aria-label="Paused">
+      <div class="pb-pause-card parchment-panel">
+        <div class="hp-kicker">The clock stands still</div>
+        <h2>PAUSED</h2>
+        <div class="pb-pause-actions">
+          <button class="clockwork-button" data-puzzle-action="resume">RESUME</button>
+          <button class="clockwork-button" data-puzzle-action="restart">RESTART CHAPTER</button>
+          <button class="clockwork-button" data-puzzle-action="settings">SETTINGS</button>
+          <button class="clockwork-button" data-puzzle-action="menu">MAIN MENU</button>
+        </div>
+      </div>
+    </section>`;
   }
 
   render(context) {

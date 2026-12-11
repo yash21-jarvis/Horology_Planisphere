@@ -93,6 +93,7 @@ game.addState("playing", {
       level: getLevel(levelId),
       onMenu: () => game.changeState("menu"),
       onRestart: () => game.changeState("playing", levelId),
+      onSettings: (onBack) => menu.showSettings(onBack),
       onNext: () => {
         currentLevel = Math.min(5, levelId + 1);
         game.changeState("levelIntro", currentLevel);
@@ -116,7 +117,7 @@ game.addState("playing", {
     this.board.destroy();
   },
   update(delta) {
-    background.update(delta);
+    if (!this.board.paused) background.update(delta);
     this.board.update(delta);
   },
   render(context) {
