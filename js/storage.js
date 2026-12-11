@@ -1,6 +1,15 @@
 import { formatDuration } from "./results.js";
 
 export const PROGRESS_STORAGE_KEY = "horology-planisphere.progress.v1";
+export const SETTINGS_STORAGE_KEY = "horology-planisphere.settings.v1";
+export const DEFAULT_SETTINGS = Object.freeze({
+  musicVolume: 0.3,
+  effectsVolume: 0.65,
+  muted: false,
+  fullscreen: false,
+  quality: "medium",
+  sensitivity: 1
+});
 
 export function createProgress() {
   return { unlocked: 1, completed: 0, levels: {} };
@@ -88,4 +97,45 @@ export function recordCompletion(progress, result) {
     completed: Object.keys(levels).length,
     levels
   };
+}
+
+function validateSettings(value) {
+  const validQuality = ["low", "medium", "high"].includes(value?.quality);
+  if (!value || typeof value !== "object" || Array.isArray(value) ||
+    !Number.isFinite(value.musicVolume) || value.musicVolume < 0 || value.musicVolume > 1 ||
+    !Number.isFinite(value.effectsVolume) || value.effectsVolume < 0 || value.effectsVolume > 1 ||
+    typeof value.muted !== "boolean" || typeof value.fullscreen !== "boolean" ||
+    !validQuality || !Number.isFinite(value.sensitivity) || value.sensitivity < 0.5 || value.sensitivity > 2) {
+    throw new TypeError("Saved settings have an invalid shape");
+  }
+  return {
+    musicVolume: value.musicVolume,
+    effectsVolume: value.effectsVolume,
+    muted: value.muted,
+    fullscreen: value.fullscreen,
+    quality: value.quality,
+    sensitivity: value.sensitivity
+  };
+}
+
+export function loadSettings(storage = globalThis.localStorage) {
+  if (!storage || typeof storage.getItem !== "function") {
+    throw new TypeError("A browser-compatible storage object is required");
+  }
+  const serialized = storage.getItem(SETTINGS_STORAGE_KEY);
+  if (serialized === null) return { ...DEFAULT_SETTINGS };
+  try {
+    return validateSettings(JSON.parse(serialized));
+  } catch (error) {
+    if (!(error instanceof SyntaxError)) throw error;
+    console.warn("Saved settings could not be parsed; using defaults.", error);
+    return { ...DEFAULT_SETTINGS };
+  }
+}
+
+export function saveSettings(settings, storage = globalThis.localStorage) {
+  if (!storage || typeof storage.setItem !== "function") {
+    throw new TypeError("A browser-compatible storage object is required");
+  }
+  storage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(validateSettings(settings)));
 }

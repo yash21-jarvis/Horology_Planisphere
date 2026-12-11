@@ -39,13 +39,14 @@ const MENU_CSS = `
 `;
 
 export class Menu {
-  constructor(game, { onAction = () => {}, getStats = () => ({}) } = {}) {
+  constructor(game, { onAction = () => {}, getStats = () => ({}), getSettings = () => ({}) } = {}) {
     this.game = game;
     this.layer = game.interfaceLayer;
     this.onAction = onAction;
     this.getStats = getStats;
+    this.getSettings = getSettings;
     this.screen = "main";
-    this.settings = { sound: true, quality: "medium", fullscreen: false };
+    this.settings = { ...getSettings() };
     this.handleClick = this.handleClick.bind(this);
     this.handleKeyDown = this.handleKeyDown.bind(this);
     this.layer.addEventListener("click", this.handleClick);
@@ -133,7 +134,7 @@ export class Menu {
   showSettings(onBack = () => this.showMain()) {
     this.screen = "settings";
     this.settingsBack = onBack;
-    this.settings.sound = this.getStats().sound !== false;
+    this.settings = { ...this.getSettings() };
     this.layer.style.pointerEvents = "auto";
     this.layer.innerHTML = `<style>${MENU_CSS}</style>
       <section class="hp-screen screen-arrive">
@@ -141,7 +142,9 @@ export class Menu {
           <button class="clockwork-button hp-back" data-action="back">BACK</button>
           <div class="hp-kicker">Tune the observatory</div>
           <h2 class="hp-title">SETTINGS</h2>
-          <label class="hp-setting">Sound <input type="checkbox" data-setting="sound" ${this.settings.sound ? "checked" : ""}></label>
+          <label class="hp-setting">Music volume <input type="range" min="0" max="1" step="0.05" data-setting="musicVolume" value="${this.settings.musicVolume}"></label>
+          <label class="hp-setting">Effects volume <input type="range" min="0" max="1" step="0.05" data-setting="effectsVolume" value="${this.settings.effectsVolume}"></label>
+          <label class="hp-setting">Mute all audio <input type="checkbox" data-setting="muted" ${this.settings.muted ? "checked" : ""}></label>
           <label class="hp-setting">Animation quality
             <select data-setting="quality">
               <option value="low" ${this.settings.quality === "low" ? "selected" : ""}>Low</option>
@@ -150,15 +153,17 @@ export class Menu {
             </select>
           </label>
           <label class="hp-setting">Fullscreen <input type="checkbox" data-setting="fullscreen" ${this.settings.fullscreen ? "checked" : ""}></label>
+          <label class="hp-setting">Control sensitivity <input type="range" min="0.5" max="2" step="0.1" data-setting="sensitivity" value="${this.settings.sensitivity}"></label>
           <button class="clockwork-button" data-action="back">RETURN</button>
         </div>
       </section>`;
     this.layer.querySelectorAll("[data-setting]").forEach((input) => {
-      input.addEventListener("change", () => {
-        this.settings[input.dataset.setting] = input.type === "checkbox" ? input.checked : input.value;
-        if (input.dataset.setting === "quality") this.onAction("quality", input.value);
-        if (input.dataset.setting === "sound") this.onAction("sound-setting", input.checked);
-        if (input.dataset.setting === "fullscreen") this.onAction("fullscreen", input.checked);
+      const eventName = input.type === "range" ? "input" : "change";
+      input.addEventListener(eventName, () => {
+        const value = input.type === "checkbox" ? input.checked :
+          input.type === "range" ? Number(input.value) : input.value;
+        this.settings[input.dataset.setting] = value;
+        this.onAction("setting", { name: input.dataset.setting, value });
       });
     });
   }

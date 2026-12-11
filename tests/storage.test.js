@@ -1,10 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
+  DEFAULT_SETTINGS,
   loadProgress,
+  loadSettings,
   PROGRESS_STORAGE_KEY,
   recordCompletion,
-  saveProgress
+  saveProgress,
+  saveSettings,
+  SETTINGS_STORAGE_KEY
 } from "../js/storage.js";
 
 class MemoryStorage {
@@ -57,4 +61,28 @@ test("malformed JSON is reported and reset to a fresh progression", () => {
     console.warn = originalWarn;
   }
   assert.equal(warnings.length, 1);
+});
+
+test("settings defaults and preferences persist through browser storage", () => {
+  const storage = new MemoryStorage();
+  assert.deepEqual(loadSettings(storage), { ...DEFAULT_SETTINGS });
+  const settings = {
+    musicVolume: 0.5,
+    effectsVolume: 0.2,
+    muted: true,
+    fullscreen: true,
+    quality: "high",
+    sensitivity: 1.5
+  };
+  saveSettings(settings, storage);
+  assert.deepEqual(loadSettings(storage), settings);
+  assert.ok(storage.getItem(SETTINGS_STORAGE_KEY));
+});
+
+test("invalid settings are rejected instead of silently applied", () => {
+  const storage = new MemoryStorage();
+  assert.throws(() => saveSettings({
+    ...DEFAULT_SETTINGS,
+    effectsVolume: 2
+  }, storage), TypeError);
 });

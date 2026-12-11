@@ -74,6 +74,10 @@ export class PuzzleBoard {
     onNext = () => {},
     onComplete = () => {},
     onSettings = () => {},
+    onSound = () => {},
+    onPause = () => {},
+    onResume = () => {},
+    sensitivity = 1,
     level = getLevel(1)
   } = {}) {
     this.game = game;
@@ -84,6 +88,10 @@ export class PuzzleBoard {
     this.onNext = onNext;
     this.onComplete = onComplete;
     this.onSettings = onSettings;
+    this.onSound = onSound;
+    this.onPause = onPause;
+    this.onResume = onResume;
+    this.sensitivity = sensitivity;
     this.level = level;
     this.timer = new CountdownTimer(level.timeLimit);
     this.hints = new HintSequence(level.hints);
@@ -258,6 +266,7 @@ export class PuzzleBoard {
 
   complete() {
     this.completed = true;
+    this.onSound("success");
     const elapsed = this.timer.duration - this.timer.remaining;
     const stars = starsForTimeRemaining(this.timer.remaining, this.timer.duration);
     this.onComplete({ levelId: this.level.id, elapsed, stars });
@@ -291,6 +300,7 @@ export class PuzzleBoard {
   finishOnTimeout() {
     if (this.completed) return;
     this.completed = true;
+    this.onSound("timeout");
     const modal = document.createElement("section");
     modal.className = "pb-complete screen-arrive";
     modal.innerHTML = `<div class="pb-complete-card parchment-panel">
@@ -307,14 +317,17 @@ export class PuzzleBoard {
 
   rotate(steps) {
     if (this.completed) return;
+    const adjustedSteps = Math.sign(steps) * Math.max(1, Math.round(Math.abs(steps) * this.sensitivity));
     if (this.stage === "mirrors") {
       const mirror = this.mirrors[this.selectedMirror];
-      mirror.orientation = ((mirror.orientation + steps) % 8 + 8) % 8;
+      mirror.orientation = ((mirror.orientation + adjustedSteps) % 8 + 8) % 8;
+      this.onSound("mirror");
       this.updateMirrorPath();
       return;
     }
     if (this.sequence.locked[this.selected]) return;
-    this.wheels[this.selected].rotate(steps);
+    this.wheels[this.selected].rotate(adjustedSteps);
+    this.onSound("gear");
     this.updateStatus();
   }
 
@@ -331,6 +344,7 @@ export class PuzzleBoard {
       if (status) status.textContent = `ALIGN WHEEL ${this.selected + 1} BEFORE ACTIVATING`;
       return;
     }
+    this.onSound("escapement");
     if (!this.sequence.complete) this.select(this.sequence.requiredWheel);
     else this.updateStatus();
   }
@@ -407,6 +421,7 @@ export class PuzzleBoard {
   pause() {
     if (this.completed || this.paused) return;
     this.paused = true;
+    this.onPause();
     this.showPause();
   }
 
@@ -414,6 +429,7 @@ export class PuzzleBoard {
     if (!this.paused) return;
     this.paused = false;
     this.settingsOpen = false;
+    this.onResume();
     this.renderHud();
   }
 

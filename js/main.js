@@ -4,18 +4,21 @@ import { Menu } from "./menu.js";
 import { PuzzleBoard } from "./puzzle.js";
 import { getLevel } from "./levels.js";
 import { formatDuration } from "./results.js";
-import { loadProgress, recordCompletion, saveProgress } from "./storage.js";
+import { AudioSystem } from "./audio.js";
+import { loadProgress, loadSettings, recordCompletion, saveProgress, saveSettings } from "./storage.js";
 
 const game = new Game(
   document.querySelector("#game-canvas"),
   document.querySelector("#interface-layer")
 );
-const background = new ClockworkBackground(game.width, game.height);
-let soundEnabled = true;
+const settings = loadSettings();
+const audio = new AudioSystem(settings);
+const background = new ClockworkBackground(game.width, game.height, settings.quality);
 let currentLevel = 1;
 let progress = loadProgress();
 
 const menu = new Menu(game, {
+  getSettings: () => settings,
   getStats: () => {
     const records = Object.values(progress.levels);
     const best = records.reduce((value, record) =>
@@ -25,11 +28,12 @@ const menu = new Menu(game, {
       completed: progress.completed,
       bestTime: Number.isFinite(best) ? formatDuration(best) : "—",
       progress: Math.round(progress.completed / 5 * 100),
-      sound: soundEnabled
+      sound: !settings.muted
     };
   },
   onAction(action, value) {
     if (action === "start") {
+      audio.playEffect("click");
       currentLevel = progress.unlocked;
       game.changeState("levelIntro", currentLevel);
     } else if (action === "select-level") {
@@ -38,20 +42,26 @@ const menu = new Menu(game, {
     } else if (action === "levels") {
       menu.showLevelSelect(progress);
     } else if (action === "sound") {
-      soundEnabled = !soundEnabled;
+      settings.muted = !settings.muted;
+      saveSettings(settings);
+      audio.updateSettings(settings);
       menu.showMain();
-    } else if (action === "sound-setting") {
-      soundEnabled = value;
-    } else if (action === "quality") {
-      background.setQuality(value);
-    } else if (action === "fullscreen") {
-      if (value) {
-        document.documentElement.requestFullscreen().catch((error) => {
-          console.error("Could not enter fullscreen mode:", error);
-        });
-      } else if (document.fullscreenElement) {
-        document.exitFullscreen().catch((error) => {
-          console.error("Could not exit fullscreen mode:", error);
+    } else if (action === "setting") {
+      settings[value.name] = value.value;
+      saveSettings(settings);
+      audio.updateSettings(settings);
+      if (value.name === "quality") background.setQuality(value.value);
+      if (value.name === "sensitivity" && game.stateName === "playing") {
+        game.currentState.board.sensitivity = value.value;
+      }
+      if (value.name === "fullscreen") {
+        const change = value.value
+          ? document.documentElement.requestFullscreen()
+          : document.fullscreenElement ? document.exitFullscreen() : Promise.resolve();
+        change.catch((error) => {
+          settings.fullscreen = Boolean(document.fullscreenElement);
+          saveSettings(settings);
+          console.error("Could not change fullscreen mode:", error);
         });
       }
     }
@@ -61,6 +71,7 @@ const menu = new Menu(game, {
 game.addState("menu", {
   enter() {
     background.setBackground("clockwork");
+    audio.stopMusic();
     menu.enter();
   },
   exit() {
@@ -90,11 +101,16 @@ game.addState("levelIntro", {
 game.addState("playing", {
   enter(levelId) {
     background.setBackground(getLevel(levelId).backgroundId);
+    audio.startMusic((levelId - 1) / 4);
     this.board = new PuzzleBoard(game, {
       level: getLevel(levelId),
       onMenu: () => game.changeState("menu"),
       onRestart: () => game.changeState("playing", levelId),
       onSettings: (onBack) => menu.showSettings(onBack),
+      onSound: (effect) => audio.playEffect(effect),
+      onPause: () => audio.pauseMusic(),
+      onResume: () => audio.resumeMusic(),
+      sensitivity: settings.sensitivity,
       onNext: () => {
         currentLevel = Math.min(5, levelId + 1);
         game.changeState("levelIntro", currentLevel);
