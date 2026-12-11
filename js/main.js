@@ -4,6 +4,7 @@ import { Menu } from "./menu.js";
 import { PuzzleBoard } from "./puzzle.js";
 import { getLevel } from "./levels.js";
 import { formatDuration } from "./results.js";
+import { loadProgress, recordCompletion, saveProgress } from "./storage.js";
 
 const game = new Game(
   document.querySelector("#game-canvas"),
@@ -12,7 +13,7 @@ const game = new Game(
 const background = new ClockworkBackground(game.width, game.height);
 let soundEnabled = true;
 let currentLevel = 1;
-const progress = { unlocked: 1, completed: 0, levels: {} };
+let progress = loadProgress();
 
 const menu = new Menu(game, {
   getStats: () => {
@@ -99,16 +100,9 @@ game.addState("playing", {
         game.changeState("levelIntro", currentLevel);
       },
       onComplete: (result) => {
-        const previous = progress.levels[result.levelId];
-        const previousBest = previous?.bestTimeSeconds ?? Number.POSITIVE_INFINITY;
-        progress.levels[result.levelId] = {
-          completed: true,
-          stars: Math.max(previous?.stars ?? 0, result.stars),
-          bestTimeSeconds: Math.min(previousBest, result.elapsed),
-          bestTime: formatDuration(Math.min(previousBest, result.elapsed))
-        };
-        if (!previous?.completed) progress.completed += 1;
-        progress.unlocked = Math.max(progress.unlocked, Math.min(5, result.levelId + 1));
+        const updatedProgress = recordCompletion(progress, result);
+        saveProgress(updatedProgress);
+        progress = updatedProgress;
       }
     });
     this.levelId = levelId;
